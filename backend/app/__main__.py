@@ -1,0 +1,73 @@
+"""Inicia o servidor: python -m app"""
+
+import argparse
+import socket
+import sys
+
+import uvicorn
+
+from . import acesso
+from .db import conectar
+from .main import PASTA_DADOS, PASTA_FRONTEND, criar_app
+from .rede import descobrir_ip_lan
+
+
+def abrir_porta(ip: str, porta: int) -> socket.socket:
+    familia = socket.AF_INET6 if ":" in ip else socket.AF_INET
+    s = socket.socket(familia, socket.SOCK_STREAM)
+    try:
+        if sys.platform == "win32":
+            # Impede que outro programa escute na mesma porta ao mesmo tempo.
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        s.bind((ip, porta))
+    except OSError:
+        s.close()
+        raise
+    return s
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="app")
+    parser.add_argument("--porta", type=int, default=8000)
+    parser.add_argument("--somente-local", action="store_true",
+                        help="não aceita conexões do celular")
+    args = parser.parse_args()
+
+    ip_lan = None if args.somente_local else descobrir_ip_lan()
+    try:
+        # Escuta só no computador e na rede local, nunca em 0.0.0.0 (evita VPNs).
+        portas = [abrir_porta(ip, args.porta) for ip in ("127.0.0.1", ip_lan) if ip]
+    except OSError as erro:
+        print(f"Não foi possível usar a porta {args.porta}: {erro}\n"
+              "A aplicação já está aberta? Tente outra com --porta 8001.", file=sys.stderr)
+        return 1
+
+    try:
+        # "localhost" tenta IPv6 primeiro; sem isto há espera de cerca de 2 s.
+        portas.append(abrir_porta("::1", args.porta))
+    except OSError:
+        pass  # IPv6 desligado: o endereço IPv4 continua funcionando.
+
+    banco = PASTA_DADOS / "violino.db"
+    app = criar_app(banco, ip_lan=ip_lan, porta=args.porta)
+    with conectar(banco) as con:
+        pin = acesso.obter_pin(con)
+
+    print("\n  APRENDENDO VIOLINO")
+    print(f"  Neste computador: http://localhost:{args.porta}")
+    if ip_lan:
+        print(f"  No celular:       http://{ip_lan}:{args.porta}   PIN: {pin}")
+    elif not args.somente_local:
+        print("  Rede local não encontrada: acesso apenas neste computador.")
+    if not PASTA_FRONTEND.is_dir():
+        print("  Aviso: a interface não foi compilada (use iniciar.cmd).")
+    print("  Para encerrar: Ctrl+C\n", flush=True)
+
+    # proxy_headers desligado: senão um cabeçalho poderia forjar o IP de origem.
+    config = uvicorn.Config(app, log_level="warning", proxy_headers=False)
+    uvicorn.Server(config).run(sockets=portas)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,31 @@
+# Aprendendo Violino
+Aplicação pessoal para aprender violino, inspirada em jogos musicais. Roda no computador e pode ser aberta no celular pela mesma rede.
+
+**Hoje funciona:** biblioteca com uma melodia de exemplo, acessível no computador e no celular. O andamento está em [PROGRESS.md](PROGRESS.md).
+
+## Requisitos
+Windows, [Node.js](https://nodejs.org) 26 e [Python](https://www.python.org) 3.14.
+
+## Iniciar
+Dê dois cliques em `iniciar.cmd`. Na primeira vez ele baixa as dependências (precisa de internet). Depois abra http://localhost:8000. Para encerrar, use Ctrl+C na janela.
+
+Opções: `iniciar.cmd -Porta 8001` e `iniciar.cmd -SomenteLocal` (sem acesso pelo celular).
+
+## Abrir no celular
+1. Uma única vez, abra o PowerShell **como administrador** nesta pasta e execute:
+   `powershell -ExecutionPolicy Bypass -File .\liberar-firewall.ps1`
+2. Com o celular na mesma rede, abra o endereço mostrado na biblioteca do computador.
+3. Digite o PIN. O aparelho fica liberado por 180 dias.
+
+Se o endereço do computador mudar, reinicie a aplicação. Se ela escolher a rede errada, defina a variável de ambiente `VIOLINO_IP_LAN`. Para desfazer a liberação: `liberar-firewall.ps1 -Remover`.
+
+A conexão é HTTP, sem criptografia: use apenas em redes de confiança e não exponha à internet.
+
+## Dados
+Tudo fica em `dados\violino.db`. Para uma cópia de segurança, encerre a aplicação e copie a pasta `dados`.
+
+## Desenvolvimento
+- Testes: `powershell -ExecutionPolicy Bypass -File .\testar.ps1`
+- Interface com recarga automática: inicie a aplicação e, em outra janela, execute `npm run dev` em `frontend`.
+- `backend\app\migrations`: migrações numeradas. Não altere uma já aplicada; crie a próxima.
+- `experimentos\omr`: avaliação do Audiveris, separada da aplicação.

@@ -1,0 +1,2 @@
+# Aprendendo Violino
+Leia PRODUCT.md, ARCHITECTURE.md, DESIGN.md, MUSIC_ENGINE.md, DATA_MODEL.md e ROADMAP.md antes de implementar. Trabalhe por etapas, execute testes e registre decisões. Interface em português brasileiro. Não use APIs pagas. Não invente resultados de reconhecimento musical ou avaliação de execução. Preserve a partitura original. Pergunte antes de ampliar o escopo. Leia PROGRESS.md para saber em que etapa o projeto está e atualize-o ao concluir cada etapa.
