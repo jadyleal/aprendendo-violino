@@ -1,4 +1,5 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -121,3 +122,18 @@ def test_ignora_vpn(monkeypatch):
     monkeypatch.setenv("VIOLINO_IP_LAN", "26.1.2.3")
     with pytest.raises(ValueError):
         descobrir_ip_lan()
+
+
+def test_pedidos_simultaneos(app, banco):
+    """O FastAPI pode abrir e usar a conexão em threads diferentes."""
+    def pedir(_):
+        cliente = TestClient(app, base_url="http://localhost:8000", client=("127.0.0.1", 5000))
+        return [cliente.get(f"/api/{rota}").status_code for rota in ("acesso", "partituras") * 5]
+
+    with ThreadPoolExecutor(8) as grupo:
+        assert {c for r in grupo.map(pedir, range(16)) for c in r} == {200}
+
+
+def test_conexao_pode_trocar_de_thread(app, banco):
+    with conectar(banco) as con, ThreadPoolExecutor(1) as grupo:
+        assert grupo.submit(lambda: con.execute("SELECT 1").fetchone()[0]).result() == 1

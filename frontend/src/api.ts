@@ -1,3 +1,5 @@
+import type { Conteudo, Partitura } from "./musica/tipos";
+
 export interface EstadoAcesso {
   liberado: boolean;
   endereco_celular: string | null;
@@ -55,3 +57,18 @@ export const informarPin = (pin: string) =>
   });
 
 export const listarPartituras = () => pedir<ResumoPartitura[]>("/partituras");
+
+const comCorpo = (method: string, corpo: unknown): RequestInit => ({
+  method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
+});
+
+export const lerPartitura = (id: number) => pedir<Partitura>(`/partituras/${id}`);
+
+export const criarPartitura = (c: Conteudo) =>
+  pedir<Partitura>("/partituras", comCorpo("POST", c));
+
+export const salvarPartitura = (id: number, revisao: number, c: Conteudo) =>
+  pedir<Partitura>(`/partituras/${id}`, comCorpo("PUT", { ...c, revisao }));
+
+export const apagarPartitura = (id: number) =>
+  pedir<null>(`/partituras/${id}`, { method: "DELETE" });

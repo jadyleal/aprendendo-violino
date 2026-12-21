@@ -25,7 +25,10 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
 
   return (
     <>
-      <h1>Biblioteca</h1>
+      <div className="cabecalho">
+        <h1>Biblioteca</h1>
+        <a className="botao" href="#/nova">Nova partitura</a>
+      </div>
       {erro ? (
         <div className="aviso" role="alert">
           <p>{erro}</p>
@@ -71,7 +74,7 @@ function Cartao({ partitura: p }: { partitura: ResumoPartitura }) {
   ].filter(Boolean);
   return (
     <li>
-      <h2>{p.titulo}</h2>
+      <h2><a href={`#/partitura/${p.id}`}>{p.titulo}</a></h2>
       {p.compositor && <p>{p.compositor}</p>}
       <p className="detalhes">{detalhes.join(" · ")}</p>
       <span className="origem">{ORIGENS[p.origem]}</span>

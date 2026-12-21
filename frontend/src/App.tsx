@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { type EstadoAcesso, verAcesso } from "./api";
 import { Biblioteca } from "./telas/Biblioteca";
+import { useRota } from "./rota";
 import { EntradaPin } from "./telas/EntradaPin";
+import { NovaPartitura } from "./telas/NovaPartitura";
+import { TelaPartitura } from "./telas/TelaPartitura";
 
 export function App() {
   const [acesso, setAcesso] = useState<EstadoAcesso | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const rota = useRota();
 
   const carregar = useCallback(() => {
     setErro(null);
@@ -29,11 +33,26 @@ export function App() {
         ) : !acesso ? (
           <p role="status">Conectando…</p>
         ) : acesso.liberado ? (
-          <Biblioteca acesso={acesso} aoPerderAcesso={carregar} />
+          <Tela rota={rota} acesso={acesso} aoPerderAcesso={carregar} />
         ) : (
           <EntradaPin aoLiberar={setAcesso} />
         )}
       </main>
     </>
   );
+}
+
+function Tela({ rota, acesso, aoPerderAcesso }: {
+  rota: string; acesso: EstadoAcesso; aoPerderAcesso: () => void;
+}) {
+  const partitura = /^\/partitura\/(\d+)(\/editar)?$/.exec(rota);
+  if (partitura) {
+    const id = Number(partitura[1]);
+    return (
+      <TelaPartitura key={id} id={id} editando={Boolean(partitura[2])}
+        aoPerderAcesso={aoPerderAcesso} />
+    );
+  }
+  if (rota === "/nova") return <NovaPartitura />;
+  return <Biblioteca acesso={acesso} aoPerderAcesso={aoPerderAcesso} />;
 }

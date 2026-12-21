@@ -11,7 +11,9 @@ PASTA_MIGRACOES = Path(__file__).parent / "migrations"
 @contextmanager
 def conectar(caminho: Path) -> Iterator[sqlite3.Connection]:
     """Abre uma conexão; confirma ao sair ou desfaz tudo em caso de erro."""
-    con = sqlite3.connect(caminho, timeout=10)
+    # O FastAPI pode criar, usar e fechar a conexão em threads diferentes. É seguro:
+    # cada pedido tem a sua e nunca a usa em paralelo.
+    con = sqlite3.connect(caminho, timeout=10, check_same_thread=False)
     try:
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys = ON")

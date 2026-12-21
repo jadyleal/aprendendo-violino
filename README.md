@@ -1,7 +1,7 @@
 # Aprendendo Violino
 Aplicação pessoal para aprender violino, inspirada em jogos musicais. Roda no computador e pode ser aberta no celular pela mesma rede.
 
-**Hoje funciona:** biblioteca com uma melodia de exemplo, acessível no computador e no celular. O andamento está em [PROGRESS.md](PROGRESS.md).
+**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição) e editor para criar e corrigir músicas. Ainda não há som, treino nem importação. O andamento está em [PROGRESS.md](PROGRESS.md).
 
 ## Requisitos
 Windows, [Node.js](https://nodejs.org) 26 e [Python](https://www.python.org) 3.14.
@@ -12,14 +12,17 @@ Dê dois cliques em `iniciar.cmd`. Na primeira vez ele baixa as dependências (p
 Opções: `iniciar.cmd -Porta 8001` e `iniciar.cmd -SomenteLocal` (sem acesso pelo celular).
 
 ## Abrir no celular
-1. Uma única vez, abra o PowerShell **como administrador** nesta pasta e execute:
-   `powershell -ExecutionPolicy Bypass -File .\liberar-firewall.ps1`
+1. Uma única vez, abra o PowerShell **como administrador**. Ele abre em outra pasta, então use o caminho completo do script, trocando `PASTA` pela pasta deste projeto:
+   `powershell -ExecutionPolicy Bypass -File "PASTA\liberar-firewall.ps1"`
 2. Com o celular na mesma rede, abra o endereço mostrado na biblioteca do computador.
 3. Digite o PIN. O aparelho fica liberado por 180 dias.
 
 Se o endereço do computador mudar, reinicie a aplicação. Se ela escolher a rede errada, defina a variável de ambiente `VIOLINO_IP_LAN`. Para desfazer a liberação: `liberar-firewall.ps1 -Remover`.
 
 A conexão é HTTP, sem criptografia: use apenas em redes de confiança e não exponha à internet.
+
+## Editar
+Abra uma música e clique em **Editar**, ou crie uma em **Nova partitura**. Escolha a duração, escreva as notas pelos botões ou pelo teclado (A a G) e salve. Os atalhos estão na própria tela. O que sobra do compasso vira pausa. Se a música tiver sido salva em outro aparelho, a aplicação avisa em vez de sobrescrever.
 
 ## Dados
 Tudo fica em `dados\violino.db`. Para uma cópia de segurança, encerre a aplicação e copie a pasta `dados`.

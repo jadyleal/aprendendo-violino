@@ -114,6 +114,33 @@ def criar_app(
     def listar_partituras(con: Con) -> list[partituras.ResumoPartitura]:
         return partituras.listar(con)
 
+    @protegidas.post("/partituras", status_code=201)
+    def criar_partitura(conteudo: partituras.Conteudo, con: Con) -> partituras.Partitura:
+        return partituras.criar(con, conteudo)
+
+    @protegidas.get("/partituras/{score_id}")
+    def ler_partitura(score_id: int, con: Con) -> partituras.Partitura:
+        return partituras.ler(con, score_id)
+
+    @protegidas.put("/partituras/{score_id}")
+    def alterar_partitura(
+        score_id: int, alteracao: partituras.Alteracao, con: Con
+    ) -> partituras.Partitura:
+        return partituras.alterar(con, score_id, alteracao)
+
+    @protegidas.delete("/partituras/{score_id}", status_code=204)
+    def apagar_partitura(score_id: int, con: Con) -> None:
+        partituras.apagar(con, score_id)
+
+    @app.exception_handler(partituras.NaoEncontrada)
+    async def nao_encontrada(request: Request, erro: Exception) -> JSONResponse:
+        return JSONResponse({"detail": "Partitura não encontrada."}, 404)
+
+    @app.exception_handler(partituras.ConflitoRevisao)
+    async def conflito(request: Request, erro: Exception) -> JSONResponse:
+        return JSONResponse(
+            {"detail": "Esta partitura foi alterada em outro aparelho ou janela."}, 409)
+
     app.include_router(protegidas)
 
     if frontend.is_dir():

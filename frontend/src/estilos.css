@@ -46,7 +46,13 @@ button, input {
   min-height: 2.75rem;
   border-radius: 0.5rem;
 }
-button {
+button, .botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  text-decoration: none;
   padding: 0 1.25rem;
   border: 0;
   background: var(--re);
@@ -54,7 +60,7 @@ button {
   font-weight: 700;
   cursor: pointer;
 }
-button:hover:not(:disabled) { background: #7cc0ff; }
+button:hover:not(:disabled), .botao:hover { background: #7cc0ff; }
 button:disabled { background: var(--borda); color: var(--texto-suave); cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--mi); outline-offset: 2px; }
 
@@ -67,6 +73,7 @@ button:disabled { background: var(--borda); color: var(--texto-suave); cursor: n
   list-style: none;
 }
 .partituras li {
+  position: relative;
   display: grid;
   gap: 0.35rem;
   justify-items: start;
@@ -87,7 +94,7 @@ button:disabled { background: var(--borda); color: var(--texto-suave); cursor: n
   font-size: 0.875rem;
 }
 
-.celular, .aviso, .pin {
+.celular, .aviso, .pin, .painel {
   display: grid;
   gap: 0.75rem;
   padding: 1.25rem;
@@ -111,3 +118,91 @@ button:disabled { background: var(--borda); color: var(--texto-suave); cursor: n
   text-align: center;
 }
 .erro { color: var(--erro); }
+
+a { color: #7cc0ff; }
+.suave { color: var(--texto-suave); }
+
+/* O cartão inteiro é clicável, mas o link continua sendo só o título. */
+.partituras h2 a { color: var(--texto); text-decoration: none; }
+.partituras h2 a::after { content: ""; position: absolute; inset: 0; border-radius: 0.75rem; }
+.partituras li:hover { background: #1a2042; box-shadow: 0 0 24px rgb(74 168 255 / 0.45); }
+
+.cabecalho, .acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.cabecalho { justify-content: space-between; }
+.cabecalho > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+
+button.secundario, .botao.secundario {
+  border: 1px solid var(--texto-suave);
+  background: transparent;
+  color: var(--texto);
+}
+button.secundario:hover:not(:disabled), .botao.secundario:hover { background: var(--borda); }
+button.secundario:disabled { border-color: var(--borda); background: transparent; }
+button.secundario[aria-pressed="true"] { background: var(--texto); color: var(--fundo); }
+button.perigo { border: 1px solid var(--erro); background: transparent; color: var(--erro); }
+button.perigo:hover:not(:disabled) { background: var(--erro); color: var(--fundo); }
+
+select {
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+.painel input, .painel select {
+  width: 100%;
+  padding: 0 0.75rem;
+  border: 1px solid var(--texto-suave);
+  background: var(--fundo);
+  color: var(--texto);
+}
+.painel input[aria-invalid="true"] { border-color: var(--erro); }
+.painel label { display: grid; gap: 0.25rem; color: var(--texto-suave); }
+
+.formulario { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.formulario > .largo, .formulario > h1 { grid-column: 1 / -1; }
+
+.pauta {
+  min-height: 12rem;
+  padding: 0.5rem;
+  border: 1px solid var(--borda);
+  border-radius: 0.75rem;
+  background: #0d1022;
+  overflow: hidden;
+}
+.pauta [data-evento] { cursor: pointer; }
+.pauta .alvo { fill: transparent; stroke: none; }
+.pauta [data-evento]:hover .alvo { fill: rgb(255 255 255 / 0.1); }
+.pauta .selecionado .alvo { fill: rgb(255 157 60 / 0.22); stroke: var(--mi); stroke-width: 1.5; }
+
+.legenda { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; color: var(--texto-suave); }
+.legenda i {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+}
+
+.ferramentas [role="group"] { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ferramentas button { min-width: 2.75rem; padding: 0 0.75rem; }
+.ferramentas summary { cursor: pointer; min-height: 2rem; }
+
+.notas { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+button.nota {
+  display: grid;
+  justify-items: start;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--borda);
+  background: transparent;
+  color: var(--texto);
+  font-weight: 400;
+  text-align: left;
+}
+button.nota:hover:not(:disabled) { background: var(--borda); }
+button.nota[aria-pressed="true"] { background: var(--borda); outline: 2px solid var(--texto); }
+.detalhes-nota { display: grid; gap: 0.75rem; }
+.detalhes-nota label { max-width: 24rem; }
