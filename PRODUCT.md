@@ -2,6 +2,7 @@
 Aplicação pessoal de aprendizado de violino inspirada em jogos musicais. Computador prioritário; celular na mesma rede Wi-Fi.
 ## Escopo inicial
 - Fotografar ou importar imagens de partituras impressas; reconhecer notação, revisar e salvar.
+- A importação por foto é o caminho principal: título, compasso, tonalidade, andamento, notas, pausas e digitação são preenchidos automaticamente quando reconhecidos. O usuário só confere e corrige; o que não for reconhecido é sinalizado, nunca inventado.
 - Editor para corrigir notas, pausas, ritmos e digitações e criar exercícios.
 - Quatro cordas, notas animadas, dedos 0–4, duração e posição da mão.
 - Partitura sincronizada, com opção de ocultar.

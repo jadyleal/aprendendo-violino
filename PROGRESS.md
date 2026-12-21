@@ -2,7 +2,7 @@
 Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa.
 
 **Última atualização:** 21/12/2026
-**Situação:** etapa 2 implementada e testada; aguardando a avaliação do usuário para iniciar a etapa 3.
+**Situação:** etapa 2 em uso pelo usuário. A definir com ele: seguir para a etapa 3 (treino) ou antecipar a 4 (foto).
 
 ## Etapas
 | Etapa | Situação |
@@ -22,6 +22,8 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Importar também MusicXML. PDF fica para depois.
 - PIN simples para acesso pela rede, sem contas.
 - Testar o Audiveris antes da etapa 4, com músicas de Natal.
+
+- Requisito reforçado: ao enviar uma foto, tudo deve ser preenchido automaticamente, restando só conferir. Vale para a etapa 4.
 
 ## Decisões técnicas
 - Motor musical único em TypeScript puro, em `frontend/src/musica`. O backend armazena e valida.
