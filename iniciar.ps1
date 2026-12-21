@@ -10,6 +10,12 @@ function Assert-Sucesso([string]$Etapa) {
     if ($LASTEXITCODE -ne 0) { throw "Falha ao $Etapa." }
 }
 
+# Antes de compilar: senao a tela nova conversaria com o servidor antigo.
+if (Get-NetTCPConnection -LocalPort $Porta -State Listen -ErrorAction SilentlyContinue) {
+    Write-Host "A porta $Porta ja esta em uso. Provavelmente o Aprendendo Violino esta aberto em outra janela."
+    Write-Host 'Feche a outra janela e abra iniciar.cmd de novo.'
+    exit 1
+}
 if (-not (Test-Path $python)) {
     Write-Host 'Preparando o backend (apenas na primeira vez)...'
     $base = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'
