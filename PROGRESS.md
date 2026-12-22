@@ -2,7 +2,7 @@
 Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa.
 
 **Última atualização:** 22/12/2026
-**Situação:** etapa 5 e mudança de tom (pedida pelo usuário) implementadas e testadas; aguardando a avaliação do usuário.
+**Situação:** etapa 6 implementada e testada, com a exclusão de músicas pedida pelo usuário. É a última da primeira versão; aguardando a avaliação do usuário.
 
 ## Etapas
 | Etapa | Situação |
@@ -13,9 +13,9 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | 2. Motor musical e editor básico | Concluída |
 | 3. Pista, partitura sincronizada e áudio | Concluída e aprovada |
 | 4. Importação fotográfica e OMR | Concluída e aprovada |
-| 5. Biblioteca completa, histórico e teoria | Implementada; aguardando avaliação do usuário |
-| Mudança de tom (pedido em 22/12/2026) | Implementada; aguardando avaliação do usuário |
-| 6. Refinamento, acessibilidade, backup, instalação | Próxima, depende de aprovação |
+| 5. Biblioteca completa, histórico e teoria | Concluída e aprovada |
+| Mudança de tom (pedido em 22/12/2026) | Concluída e aprovada |
+| 6. Refinamento, acessibilidade, backup, instalação; excluir músicas | Implementada; aguardando avaliação do usuário |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -65,6 +65,17 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Mudança de tom: calculada na interface (`musica/transposicao.ts`) a partir da original; o banco guarda só a escolha. Regras em MUSIC_ENGINE.md.
 - Tonalidade provável: só é sugerida quando 10% ou mais da duração está fora da escala escrita. Primeiro a escala precisa comportar as notas; o perfil de Krumhansl-Kessler decide entre as restantes. É estimativa, e o usuário confirma.
 
+- Exclusão: confirmação única em `frontend/src/exclusao.ts`, usada na biblioteca, na página da música e no editor. É definitiva; o histórico de treino fica.
+- Cópia de segurança: só pelo computador. Sem PIN nem aparelhos liberados. Ao restaurar, o arquivo é conferido por inteiro (nomes, integridade, estrutura do banco) antes de qualquer mudança; o estado atual é guardado em `dados/copias`; uma falha no meio devolve tudo ao que era.
+- `iniciar.cmd` abre o navegador; `iniciar.ps1` sozinho não abre, para testes. Se o aplicativo já estiver aberto, `iniciar.cmd` só abre a página.
+
+## Verificado na etapa 6
+- 69 testes do backend, 155 da interface e do motor, e checagem de tipos. Inclui cópias danificadas, alheias, de versão mais nova e com nomes maliciosos.
+- axe-core (WCAG 2.2 AA e boas práticas) nas dez telas principais, em 1280 e 390 px: nenhuma violação. Encontrou duas no treino, corrigidas. Não substitui um teste com leitor de tela.
+- No Chrome, em cópia isolada: excluir, cancelar, baixar, recusar arquivo ruim, restaurar, navegação por teclado e pauta sempre visível no editor em 390 px. Testes das etapas 2 a 5 e da mudança de tom repetidos.
+- Atalho criado em pasta de teste; abertura do navegador testada com um programa substituto.
+- **Não verificado:** instalação em outro computador, leitor de tela e celular real.
+
 ## Verificado na mudança de tom
 - 60 testes do backend, 153 da interface e do motor, e checagem de tipos. Inclui as 30 escalas em todos os tons: intervalos, grafia e digitação.
 - No Chrome, em cópia isolada com banco da etapa 5: migração, correção de Jingle Bells para Lá maior, escolha do tom, troca durante o treino sem parar, volta ao original e tela de 390 px. Testes das etapas 2 a 5 repetidos.
@@ -109,7 +120,6 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - A fórmula de compasso só é escolhida ao criar ou na revisão da importação. Sem criar anacruse, repetições, acordes ou outras claves.
 - Quiálteras: só tercinas de figuras iguais. Mudanças de andamento no meio da música são preservadas, mas não editáveis.
 - Revisões antigas ficam guardadas, mas ainda não há tela para restaurá-las.
-- No celular, a pauta sai da tela ao usar as ferramentas mais abaixo; rever na etapa 6.
 
 ## Verificado na etapa 1
 - 11 testes do backend, 4 da interface e checagem de tipos passando.
@@ -127,5 +137,5 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Seu Python fica em `%LOCALAPPDATA%\Programs\Python\Python314`.
 
 ## Próximos passos
-1. Usuário: experimentar a mudança de tom, histórico, retomada, teoria e exercícios; se possível, importar uma foto de papel tirada com o celular.
-2. Etapa 6: acabamento, acessibilidade, backup e instalação, após aprovação.
+1. Usuário: experimentar a etapa 6; se possível, importar uma foto de papel tirada com o celular e ouvir o som nele.
+2. A primeira versão termina aqui. Itens do futuro (microfone, avaliação, PDF, repetições) dependem de novo pedido.

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ErroApi, type EstadoAcesso, type EstadoImportacao, type ResumoImportacao, type ResumoPartitura,
   favoritar, listarImportacoes, listarPartituras,
 } from "../api";
+import { CopiaSeguranca } from "../componentes/CopiaSeguranca";
+import { excluirMusica } from "../exclusao";
 import { nomeTonalidade } from "../musica/tonalidade";
 import { duracaoTreino } from "../treino/historico";
 
@@ -27,6 +29,10 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
   const [partituras, setPartituras] = useState<ResumoPartitura[] | null>(null);
   const [importacoes, setImportacoes] = useState<ResumoImportacao[]>([]);
   const [erro, setErro] = useState<string | null>(null);
+  const [mensagem, setMensagem] = useState<{ texto: string; erro?: boolean } | null>(null);
+  const cabecalho = useRef<HTMLHeadingElement>(null);
+  /** Muda para consultar as importações de novo. */
+  const [versao, setVersao] = useState(0);
 
   const [busca, setBusca] = useState("");
   const [soFavoritas, setSoFavoritas] = useState(false);
@@ -56,6 +62,19 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
     });
   }
 
+  async function excluir(p: ResumoPartitura) {
+    setMensagem(null);
+    try {
+      if (!(await excluirMusica({ ...p, importada: p.origem === "importada" }))) return;
+      setPartituras((lista) => lista?.filter((x) => x.id !== p.id) ?? null);
+      setMensagem({ texto: `“${p.titulo}” foi excluída.` });
+      // O botão usado sumiu: sem isto, o teclado voltaria ao começo da página.
+      cabecalho.current?.focus();
+    } catch (e) {
+      setMensagem({ texto: `Não foi possível excluir “${p.titulo}”. ${(e as Error).message}`, erro: true });
+    }
+  }
+
   const carregar = useCallback(() => {
     setErro(null);
     listarPartituras().then(setPartituras, (e: Error) => {
@@ -80,17 +99,18 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
       vivo = false;
       clearTimeout(espera);
     };
-  }, []);
+  }, [versao]);
 
   return (
     <>
       <div className="cabecalho">
-        <h1>Biblioteca</h1>
+        <h1 ref={cabecalho} tabIndex={-1}>Biblioteca</h1>
         <div className="acoes">
           <a className="botao" href="#/importar">Importar foto</a>
           <a className="botao secundario" href="#/nova">Nova partitura</a>
         </div>
       </div>
+      <p role="status" className={mensagem?.erro ? "erro" : ""}>{mensagem?.texto}</p>
       {importacoes.length > 0 && (
         <section className="painel" aria-labelledby="titulo-importacoes">
           <h2 id="titulo-importacoes">Importações</h2>
@@ -140,7 +160,8 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
               ? "Nenhuma favorita ainda. Toque na estrela de uma música." : "Nenhuma música encontrada."}</p>
           ) : (
             <ul className="partituras">
-              {visiveis.map((p) => <Cartao key={p.id} partitura={p} aoFavoritar={mudarFavorita} />)}
+              {visiveis.map((p) => <Cartao key={p.id} partitura={p} aoFavoritar={mudarFavorita}
+                aoExcluir={excluir} />)}
             </ul>
           )}
         </>
@@ -161,12 +182,17 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
           )}
         </section>
       )}
+      {acesso.pin && partituras && <CopiaSeguranca musicas={partituras.length} aoRestaurar={() => {
+        carregar();
+        setVersao((v) => v + 1);
+      }} />}
     </>
   );
 }
 
-function Cartao({ partitura: p, aoFavoritar }: {
+function Cartao({ partitura: p, aoFavoritar, aoExcluir }: {
   partitura: ResumoPartitura; aoFavoritar: (p: ResumoPartitura) => void;
+  aoExcluir: (p: ResumoPartitura) => void;
 }) {
   const detalhes = [
     p.tonalidade_quintas !== null && p.tonalidade_modo !== null &&
@@ -183,7 +209,11 @@ function Cartao({ partitura: p, aoFavoritar }: {
       <p className="detalhes">{detalhes.join(" · ")}</p>
       {p.segundos_treinados > 0 &&
         <p>Treino: {duracaoTreino(p.segundos_treinados)}</p>}
-      <span className="origem">{ORIGENS[p.origem]}</span>
+      <div className="rodape">
+        <span className="origem">{ORIGENS[p.origem]}</span>
+        <button type="button" className="excluir" aria-label={`Excluir ${p.titulo}`}
+          onClick={() => aoExcluir(p)}>Excluir</button>
+      </div>
       <button type="button" className="estrela" aria-pressed={p.favorita}
         aria-label={`Favoritar ${p.titulo}`} onClick={() => aoFavoritar(p)}>
         {p.favorita ? "★" : "☆"}

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type EstadoAcesso, verAcesso } from "./api";
 import { Biblioteca } from "./telas/Biblioteca";
-import { useRota } from "./rota";
+import { useRota, useTitulo } from "./rota";
 import { EntradaPin } from "./telas/EntradaPin";
 import { Importar } from "./telas/Importar";
 import { NovaPartitura } from "./telas/NovaPartitura";
@@ -9,6 +9,11 @@ import { Progresso } from "./telas/Progresso";
 import { TelaImportacao } from "./telas/TelaImportacao";
 import { TelaPartitura } from "./telas/TelaPartitura";
 import { Teoria } from "./telas/Teoria";
+
+const TITULOS: Record<string, string> = {
+  "": "Biblioteca", teoria: "Teoria", progresso: "Progresso", importar: "Importar", nova: "Nova partitura",
+  importacao: "Conferir importação",
+};
 
 export function App() {
   const [acesso, setAcesso] = useState<EstadoAcesso | null>(null);
@@ -21,9 +26,23 @@ export function App() {
   }, []);
 
   useEffect(carregar, [carregar]);
+  // A página da música põe o próprio título, com o nome dela.
+  useTitulo(TITULOS[rota.split("/")[1] ?? ""] ?? null);
+
+  const principal = useRef<HTMLElement>(null);
+  const rotaAnterior = useRef(rota);
+  useEffect(() => {
+    if (rotaAnterior.current === rota) return;
+    rotaAnterior.current = rota;
+    // Teclado e leitor de tela seguem para a tela nova, sem passar pelo menu de novo.
+    principal.current?.focus({ preventScroll: true });
+  }, [rota]);
 
   return (
     <>
+      <button type="button" className="pular" onClick={() => principal.current?.focus()}>
+        Pular para o conteúdo
+      </button>
       <header className="topo">
         <img src="/icone.svg" alt="" width="36" height="36" />
         <span>Aprendendo Violino</span>
@@ -38,7 +57,7 @@ export function App() {
           </nav>
         )}
       </header>
-      <main>
+      <main ref={principal} tabIndex={-1}>
         {erro ? (
           <div className="aviso" role="alert">
             <p>{erro}</p>

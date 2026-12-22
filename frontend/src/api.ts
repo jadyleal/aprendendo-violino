@@ -149,5 +149,10 @@ export const criarPartitura = (c: Conteudo) =>
 export const salvarPartitura = (id: number, revisao: number, c: Conteudo) =>
   pedir<Partitura>(`/partituras/${id}`, comCorpo("PUT", { ...c, revisao }));
 
+export const URL_COPIA = "/api/copia";
+
+export const restaurarCopia = (arquivo: File) =>
+  pedir<{ musicas: number; anterior: string }>("/copia", { method: "POST", body: arquivo });
+
 export const apagarPartitura = (id: number) =>
   pedir<null>(`/partituras/${id}`, { method: "DELETE" });

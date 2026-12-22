@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { ErroApi, apagarPartitura, escolherTom, lerPartitura, salvarPartitura } from "../api";
+import { ErroApi, escolherTom, lerPartitura, salvarPartitura } from "../api";
 import { CampoNumero } from "../componentes/CampoNumero";
 import { CampoTom } from "../componentes/CampoTom";
 import { CampoTonalidade } from "../componentes/CampoTonalidade";
@@ -7,6 +7,8 @@ import { Conferencia, type Pendente } from "../componentes/Conferencia";
 import { IconeFigura } from "../componentes/IconeFigura";
 import { VerOriginal } from "../componentes/Original";
 import { COR_CORDA, Pauta } from "../componentes/Pauta";
+import { excluirMusica } from "../exclusao";
+import { useMidia } from "../midia";
 import { type Acao, acaoDaTecla, explicarAcidente, iniciar, reduzir } from "../editor/estado";
 import { LETRAS, NOME_LETRA, nomeAltura } from "../musica/alturas";
 import {
@@ -19,7 +21,7 @@ import { FIGURAS, NOME_FIGURA, ehQuialtera, nomeDuracao } from "../musica/tempo"
 import type { Conteudo, Evento, Modo, Partitura } from "../musica/tipos";
 import { nomeTonalidade } from "../musica/tonalidade";
 import { transpor } from "../musica/transposicao";
-import { irPara, useConfirmarSaida } from "../rota";
+import { irPara, useConfirmarSaida, useTitulo } from "../rota";
 import { TelaTreino } from "./TelaTreino";
 
 interface Props {
@@ -48,6 +50,8 @@ export function TelaPartitura({ id, modo, aoPerderAcesso }: Props) {
   /** Uma gravação por vez, para valer sempre a última escolha. */
   const fila = useRef<Promise<unknown>>(Promise.resolve());
   const noTom = useMemo(() => partitura && transpor(partitura, partitura.tom), [partitura]);
+
+  useTitulo(partitura && `${{ ver: "", editar: "Editar: ", treinar: "Treino: " }[modo]}${partitura.titulo}`);
 
   if (erro)
     return (
@@ -125,6 +129,8 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
   const base = `/partitura/${salva?.partitura.id}`;
   const podeSalvar = (alterado || conferencia !== undefined) && !salvando && !semTitulo;
   useConfirmarSaida(alterado);
+  // Em tela pequena, a pauta acompanha a rolagem para não sumir atrás das ferramentas.
+  const pautaFixa = useMidia("(max-width: 700px) and (min-height: 600px)") && editando;
 
   // O aviso acompanha os eventos do compasso: corrigir o compasso o resolve, e
   // inserir ou remover outros compassos não o desloca.
@@ -188,10 +194,14 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
   }, [editando, salvar]);
 
   async function apagar() {
-    if (!confirm(salva ? `Apagar "${inicial.titulo}" definitivamente?`
-      : "Descartar esta importação e os arquivos enviados?")) return;
     try {
-      await (salva ? apagarPartitura(salva.partitura.id) : conferencia.descartar());
+      if (salva) {
+        const { id, titulo, importacao } = salva.partitura;
+        if (!(await excluirMusica({ id, titulo, importada: importacao !== null }))) return;
+      } else {
+        if (!confirm("Descartar esta importação e os arquivos enviados?")) return;
+        await conferencia.descartar();
+      }
       agir({ tipo: "salvo", conteudo });
       // Espera a tela liberar o aviso de alterações não salvas.
       setTimeout(() => irPara("/", true));
@@ -231,6 +241,7 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
               <>
                 <a className="botao" href={`#${base}/treinar`}>Treinar</a>
                 <a className="botao secundario" href={`#${base}/editar`}>Editar</a>
+                <button type="button" className="perigo" onClick={apagar}>Excluir</button>
               </>
             ))}
         </div>
@@ -266,6 +277,7 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
       )}
 
       <Pauta conteudo={conteudo} digitacoes={digitacoes} selecao={selecao} duvidas={duvidas}
+        compacta={pautaFixa} fixa={pautaFixa}
         aoSelecionar={(posicao) => agir({ tipo: "selecionar", posicao })} />
       <Legenda />
 
@@ -327,7 +339,7 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
             aoMudar={(bpm) => agir({ tipo: "bpm", bpm })} />
           <div className="acoes largo">
             <button type="button" className="perigo" onClick={apagar}>
-              {salva ? "Apagar partitura" : "Descartar importação"}
+              {salva ? "Excluir música" : "Descartar importação"}
             </button>
           </div>
         </section>

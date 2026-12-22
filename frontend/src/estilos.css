@@ -361,3 +361,25 @@ h3 { margin: 0; font-size: 1rem; }
 .tom select { width: 100%; padding: 0 0.75rem; border: 1px solid var(--texto-suave); background: var(--fundo); color: var(--texto); }
 .sugestao { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding-left: 0.75rem; border-left: 3px solid var(--mi); }
 .sugestao p { flex: 1 1 18rem; }
+
+.partituras .rodape { display: flex; justify-content: space-between; align-items: center; justify-self: stretch; margin-top: auto; }
+/* Acima do link que cobre o cartão. */
+button.excluir { position: relative; margin: -0.4rem -0.75rem -0.4rem 0; padding: 0 0.75rem; background: transparent; color: var(--erro); font-weight: 400; }
+button.excluir:hover:not(:disabled) { background: var(--borda); }
+/* Vazio, não ocupa espaço, mas continua existindo para o leitor de tela anunciar a mudança. */
+[role="status"]:empty { position: absolute; }
+
+main:focus, h1:focus { outline: none; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pular { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 3; }
+.pular:not(:focus) { width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* Um item preso só acompanha a rolagem dentro da própria linha da grade; em coluna, da tela toda. */
+:is(main, .conferir):has(> .pauta.fixa) { display: flex; flex-direction: column; }
+:is(main, .conferir):has(> .pauta.fixa) > * { min-width: 0; }
+.pauta.fixa { position: sticky; top: 0; z-index: 2; flex: none; box-shadow: 0 6px 18px var(--fundo); }
+/* O campo com foco não pode ficar escondido atrás da pauta. */
+html:has(.pauta.fixa) { scroll-padding-top: 14rem; }
+
+button, .botao, .partituras li, .continuar { transition: background-color 0.15s, box-shadow 0.15s; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

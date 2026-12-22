@@ -64,6 +64,51 @@ test("biblioteca: continuar, buscar, favoritar e desfazer se falhar", async () =
   await screen.findByRole("alert");
 });
 
+test("excluir pergunta, some da lista e avisa se falhar", async () => {
+  const importada = { ...PARTITURA, id: 2, titulo: "Noite Feliz", origem: "importada" };
+  simularApi({
+    "GET /api/acesso": [[200, LOCAL]], "GET /api/partituras": [[200, [importada, PARTITURA]]],
+    "DELETE /api/partituras/2": [[500, null], [200, null]],
+    "DELETE /api/partituras/1": [[404, { detail: "Partitura não encontrada." }]],
+  });
+  const perguntar = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+  vi.stubGlobal("confirm", perguntar);
+  render(<App />);
+  const botao = await screen.findByLabelText("Excluir Noite Feliz");
+  fireEvent.click(botao);
+  expect(perguntar.mock.calls[0]![0]).toMatch(/Noite Feliz.*original/s);
+  fireEvent.click(botao);
+  await screen.findByText(/Não foi possível excluir “Noite Feliz”/);
+  screen.getByLabelText("Excluir Noite Feliz");
+  fireEvent.click(botao);
+  await screen.findByText("“Noite Feliz” foi excluída.");
+  expect(screen.queryByLabelText("Excluir Noite Feliz")).toBeNull();
+  expect(document.activeElement?.textContent).toBe("Biblioteca");
+  // Já excluída em outro aparelho.
+  fireEvent.click(screen.getByLabelText("Excluir Primeiros Passos"));
+  await screen.findByText("Nenhuma partitura salva.");
+});
+
+test("a cópia de segurança só aparece no computador e mostra o erro", async () => {
+  simularApi({
+    "GET /api/acesso": [[200, LOCAL]], "GET /api/partituras": [[200, [PARTITURA]]],
+    "POST /api/copia": [[422, { detail: "Este arquivo não é uma cópia." }], [200, { musicas: 3, anterior: "copias/x.zip" }]],
+  });
+  vi.stubGlobal("confirm", () => true);
+  render(<App />);
+  const campo = await screen.findByLabelText("Restaurar cópia");
+  const enviar = () => fireEvent.change(campo, { target: { files: [new File(["x"], "c.zip")] } });
+  enviar();
+  await screen.findByText("Este arquivo não é uma cópia.");
+  enviar();
+  await screen.findByText(/3 músicas restauradas/);
+  cleanup();
+  simularApi({ "GET /api/acesso": [[200, REMOTO]], "GET /api/partituras": [[200, [PARTITURA]]] });
+  render(<App />);
+  await screen.findByText("Primeiros Passos");
+  expect(screen.queryByText("Cópia de segurança")).toBeNull();
+});
+
 test("no celular pede o PIN, mostra o erro e depois libera", async () => {
   simularApi({
     "GET /api/acesso": [[200, { ...REMOTO, liberado: false }]],

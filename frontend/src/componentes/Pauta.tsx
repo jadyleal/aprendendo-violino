@@ -20,6 +20,8 @@ interface Props {
   aoSelecionar: (posicao: Posicao) => void;
   /** Altura limitada, com rolagem própria que acompanha a seleção. */
   compacta?: boolean;
+  /** Presa ao topo enquanto a página rola. */
+  fixa?: boolean;
   /** Compassos a conferir, marcados na pauta. */
   duvidas?: ReadonlySet<number>;
   rotulo?: string;
@@ -30,7 +32,7 @@ const NENHUMA: ReadonlySet<number> = new Set();
 const chave = (p: Posicao) => `${p.c}/${p.i}`;
 
 export function Pauta({
-  conteudo, digitacoes, selecao, aoSelecionar, compacta = false, duvidas = NENHUMA,
+  conteudo, digitacoes, selecao, aoSelecionar, compacta = false, fixa = false, duvidas = NENHUMA,
   rotulo = "Partitura. As notas também estão na lista do compasso, abaixo.",
 }: Props) {
   const area = useRef<HTMLDivElement>(null);
@@ -103,7 +105,9 @@ export function Pauta({
   }
 
   return (
-    <div className={compacta ? "pauta compacta" : "pauta"}>
+    <div className={`pauta${compacta ? " compacta" : ""}${fixa ? " fixa" : ""}`}
+      // Com rolagem própria, precisa receber foco para rolar pelo teclado.
+      {...(compacta && { tabIndex: 0, role: "group", "aria-label": "Partitura" })}>
       {erro && <p className="erro" role="alert">Não foi possível desenhar a partitura.</p>}
       {!pronto && !erro && <p role="status">Preparando a partitura…</p>}
       <div ref={area} onClick={clicar} role="img" aria-label={rotulo} />

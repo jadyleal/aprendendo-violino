@@ -1,7 +1,10 @@
 """Aplicação FastAPI: API em /api e, se compilado, o frontend na raiz."""
 
+import shutil
 import sqlite3
+import tempfile
 from collections.abc import Callable, Iterator
+from datetime import date
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -11,8 +14,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
-from . import acesso, importacoes, partituras, treinos
+from . import acesso, copia, importacoes, partituras, treinos
 from .db import conectar, migrar
 from .exemplo import criar_exemplo
 from .reconhecimento import reconhecer
@@ -213,8 +217,41 @@ def criar_app(
     def apagar_importacao(job_id: int, con: Con) -> None:
         imp.apagar(con, job_id)
 
+    def so_no_computador(request: Request) -> None:
+        if not acesso.eh_local(request.client.host if request.client else None):
+            raise HTTPException(403, "Faça isto no computador em que o aplicativo está instalado.")
+
+    @protegidas.get("/copia", dependencies=[Depends(so_no_computador)])
+    def baixar_copia() -> FileResponse:
+        pasta = Path(tempfile.mkdtemp(prefix="copia-"))
+        try:
+            copia.criar(banco, pasta / "copia.zip")
+        except BaseException:
+            shutil.rmtree(pasta, ignore_errors=True)
+            raise
+        return FileResponse(
+            pasta / "copia.zip", media_type="application/zip",
+            filename=f"aprendendo-violino-{date.today():%Y-%m-%d}.zip",
+            background=BackgroundTask(shutil.rmtree, pasta, ignore_errors=True))
+
+    @protegidas.post("/copia", dependencies=[Depends(so_no_computador)])
+    async def restaurar_copia(request: Request) -> copia.Restaurada:
+        with tempfile.TemporaryDirectory(prefix="copia-", ignore_cleanup_errors=True) as pasta:
+            arquivo = Path(pasta) / "enviada.zip"
+            recebidos = 0
+            with arquivo.open("wb") as f:
+                async for parte in request.stream():
+                    recebidos += len(parte)
+                    if recebidos > copia.MAX_BYTES:
+                        raise HTTPException(413, "Esta cópia é grande demais.")
+                    await run_in_threadpool(f.write, parte)
+            return await run_in_threadpool(copia.restaurar, banco, arquivo)
+
     @app.exception_handler(importacoes.ErroImportacao)
-    async def erro_importacao(request: Request, erro: importacoes.ErroImportacao) -> JSONResponse:
+    @app.exception_handler(copia.ErroCopia)
+    async def erro_explicado(
+        request: Request, erro: importacoes.ErroImportacao | copia.ErroCopia
+    ) -> JSONResponse:
         return JSONResponse({"detail": str(erro)}, erro.codigo)
 
     @app.exception_handler(partituras.NaoEncontrada)

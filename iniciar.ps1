@@ -1,5 +1,5 @@
 # Prepara o que faltar, compila a interface se mudou e inicia o servidor.
-param([int]$Porta = 8000, [switch]$SomenteLocal)
+param([int]$Porta = 8000, [switch]$SomenteLocal, [switch]$Abrir)
 $ErrorActionPreference = 'Stop'
 $env:Path += ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 $backend = Join-Path $PSScriptRoot 'backend'
@@ -12,6 +12,13 @@ function Assert-Sucesso([string]$Etapa) {
 
 # Antes de compilar: senao a tela nova conversaria com o servidor antigo.
 if (Get-NetTCPConnection -LocalPort $Porta -State Listen -ErrorAction SilentlyContinue) {
+    $nosso = $false
+    try { $nosso = (Invoke-RestMethod "http://localhost:$Porta/api/saude" -TimeoutSec 5).estado -eq 'ok' } catch {}
+    if ($Abrir -and $nosso) {
+        Write-Host 'O Aprendendo Violino ja esta aberto. Abrindo a pagina no navegador.'
+        Start-Process "http://localhost:$Porta"
+        exit 0
+    }
     Write-Host "A porta $Porta ja esta em uso. Provavelmente o Aprendendo Violino esta aberto em outra janela."
     Write-Host 'Feche a outra janela e abra iniciar.cmd de novo.'
     exit 1
@@ -19,7 +26,15 @@ if (Get-NetTCPConnection -LocalPort $Porta -State Listen -ErrorAction SilentlyCo
 if (-not (Test-Path $python)) {
     Write-Host 'Preparando o backend (apenas na primeira vez)...'
     $base = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'
-    if (-not (Test-Path $base)) { $base = 'python' }
+    if (-not (Test-Path $base)) {
+        # Sem o Python, o Windows oferece um 'python' falso, que so abre a loja.
+        $base = $null
+        try { if ((& python --version) -match '^Python 3\.(\d+)' -and [int]$Matches[1] -ge 14) { $base = 'python' } } catch {}
+    }
+    if (-not $base) {
+        Write-Host 'Falta o Python 3.14. Baixe em https://www.python.org/downloads/, instale e abra este arquivo de novo.'
+        exit 1
+    }
     & $base -m venv (Join-Path $backend '.venv'); Assert-Sucesso 'criar o ambiente Python'
 }
 # A copia marca o que ja foi instalado; uma versao nova pode pedir bibliotecas novas.
@@ -35,6 +50,10 @@ if (-not (Test-Path (Join-Path $PSScriptRoot 'ferramentas\audiveris\Audiveris\Au
     Write-Host 'Para importar fotos, abra instalar-reconhecimento.cmd uma vez.'
 }
 
+if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
+    Write-Host 'Falta o Node.js. Baixe a versao LTS em https://nodejs.org, instale e abra este arquivo de novo.'
+    exit 1
+}
 Push-Location $frontend
 try {
     if (-not (Test-Path 'node_modules')) {
@@ -52,6 +71,7 @@ try {
 
 $argumentos = @('-m', 'app', '--porta', $Porta)
 if ($SomenteLocal) { $argumentos += '--somente-local' }
+if ($Abrir) { $argumentos += '--abrir' }
 Push-Location $backend
 try { & $python @argumentos } finally { Pop-Location }
 exit $LASTEXITCODE

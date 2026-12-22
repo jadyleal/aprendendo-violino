@@ -80,7 +80,7 @@ function Linha({ sessao: s }: { sessao: Sessao }) {
   ].filter(Boolean);
   return (
     <li title={diaDe(new Date(s.inicio))}>
-      {s.partitura === null ? <span>{s.titulo} (apagada)</span>
+      {s.partitura === null ? <span>{s.titulo} (excluída)</span>
         : <a href={`#/partitura/${s.partitura}`}>{s.titulo}</a>}
       <span className="suave">{detalhes.join(" · ")}</span>
     </li>

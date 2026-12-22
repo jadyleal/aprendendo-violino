@@ -23,6 +23,13 @@ export function irPara(rota: string, substituir = false) {
   else location.hash = rota;
 }
 
+/** Título da aba e do histórico; leitores de tela o anunciam. */
+export function useTitulo(titulo: string | null) {
+  useEffect(() => {
+    if (titulo) document.title = `${titulo} · Aprendendo Violino`;
+  }, [titulo]);
+}
+
 /** Rota atual, guardada depois do "#". */
 export function useRota(): string {
   const [rota, setRota] = useState(ler);

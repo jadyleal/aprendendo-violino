@@ -1,13 +1,15 @@
 # Aprendendo Violino
 Aplicação pessoal para aprender violino, inspirada em jogos musicais. Roda no computador e pode ser aberta no celular pela mesma rede.
 
-**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição), importação por foto ou MusicXML, editor para criar e corrigir músicas, treino com pista, som e metrônomo, favoritas, histórico de treino e teoria com exercícios. O andamento está em [PROGRESS.md](PROGRESS.md).
+**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição), importação por foto ou MusicXML, editor para criar e corrigir músicas, treino com pista, som e metrônomo, favoritas, mudança de tom, histórico de treino, teoria com exercícios e cópia de segurança. O andamento está em [PROGRESS.md](PROGRESS.md).
 
 ## Requisitos
-Windows, [Node.js](https://nodejs.org) 26 e [Python](https://www.python.org) 3.14.
+Windows, [Python](https://www.python.org/downloads/) 3.14 e [Node.js](https://nodejs.org) 26. São gratuitos: baixe, instale com as opções padrão e siga em frente. Se faltar algum, `iniciar.cmd` avisa.
 
 ## Iniciar
-Dê dois cliques em `iniciar.cmd`. Na primeira vez ele baixa as dependências (precisa de internet). Depois abra http://localhost:8000. Para encerrar, use Ctrl+C na janela.
+Dê dois cliques em `iniciar.cmd`. Na primeira vez ele baixa as dependências (precisa de internet). A página abre sozinha no navegador; se não abrir, use http://localhost:8000. Para encerrar, feche a janela preta ou use Ctrl+C nela.
+
+Para ter um atalho com ícone na área de trabalho, dê dois cliques em `criar-atalho.cmd`, uma única vez.
 
 Opções: `iniciar.cmd -Porta 8001` e `iniciar.cmd -SomenteLocal` (sem acesso pelo celular).
 
@@ -52,8 +54,21 @@ Se aparecer o aviso de que as notas parecem estar em outra tonalidade, confira e
 ## Editar
 Abra uma música e clique em **Editar**, ou crie uma em **Nova partitura**. Escolha a duração, escreva as notas pelos botões ou pelo teclado (A a G) e salve. Os atalhos estão na própria tela. O que sobra do compasso vira pausa. Se a música tiver sido salva em outro aparelho, a aplicação avisa em vez de sobrescrever.
 
+## Excluir uma música
+Clique em **Excluir** na biblioteca ou na página da música e confirme. A música e o original importado são apagados para sempre; o tempo treinado continua em **Progresso**.
+
+## Cópia de segurança
+No computador, no fim da biblioteca:
+- **Baixar cópia** gera um arquivo `.zip` com músicas, originais e histórico. Guarde-o em outro lugar, como um pen drive.
+- **Restaurar cópia** substitui tudo o que está no aplicativo pelo conteúdo do arquivo. Antes, o estado atual é guardado em `dados\copias` (ficam os 5 mais recentes), e pode ser restaurado do mesmo jeito.
+
+O PIN e os celulares liberados não vão na cópia. As preferências de treino ficam em cada aparelho e também não.
+
+## Mudar de computador
+Encerre o aplicativo e copie a pasta do projeto, menos `backend\.venv`, que pertence ao computador antigo e é refeita. As músicas vão junto, na pasta `dados`. No outro computador, abra `iniciar.cmd`.
+
 ## Dados
-As músicas ficam em `dados\violino.db` e os originais importados em `dados\importacoes`. Para uma cópia de segurança, encerre a aplicação e copie a pasta `dados`.
+As músicas ficam em `dados\violino.db` e os originais importados em `dados\importacoes`.
 
 ## Desenvolvimento
 - Testes: `powershell -ExecutionPolicy Bypass -File .\testar.ps1`

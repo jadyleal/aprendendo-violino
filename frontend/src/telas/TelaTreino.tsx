@@ -6,24 +6,13 @@ import { nomeAltura } from "../musica/alturas";
 import { descreverDigitacao, digitar } from "../musica/digitacao";
 import { criarExecucao, indiceEm } from "../musica/execucao";
 import type { Partitura } from "../musica/tipos";
+import { useMidia } from "../midia";
 import { Pista } from "../treino/Pista";
 import { type Preferencias, usePreferencias } from "../treino/preferencias";
 import { useSessao } from "../treino/sessao";
 import { useTreino } from "../treino/useTreino";
 
 const RETRATO = "(orientation: portrait) and (max-width: 700px)";
-
-function useMidia(consulta: string): boolean {
-  const [vale, setVale] = useState(() => matchMedia(consulta).matches);
-  useEffect(() => {
-    const m = matchMedia(consulta);
-    const mudar = () => setVale(m.matches);
-    mudar();
-    m.addEventListener("change", mudar);
-    return () => m.removeEventListener("change", mudar);
-  }, [consulta]);
-  return vale;
-}
 
 export function TelaTreino({ partitura, tom }: {
   partitura: Partitura;
@@ -116,6 +105,7 @@ export function TelaTreino({ partitura, tom }: {
   return (
     <div className="treino">
       <nav><a href={`#/partitura/${partitura.id}`}>← {partitura.titulo}</a></nav>
+      <h1 className="so-leitor">Treino: {partitura.titulo}</h1>
 
       <div className="agora">
         <p>

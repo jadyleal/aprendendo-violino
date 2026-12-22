@@ -13,6 +13,7 @@ Aplicação pessoal de aprendizado de violino inspirada em jogos musicais. Compu
 - Primeira posição como padrão e única ativa na primeira versão; outras posições aparecem como indisponíveis até terem regras validadas.
 - Escolha do tom em que cada música é tocada, sem alterar a partitura original.
 - Biblioteca, favoritos, retomada e histórico de prática.
+- Excluir músicas, com confirmação. Cópia de segurança e restauração em um arquivo.
 - Teoria musical dedicada e explicações contextuais: notas, escalas, compassos, tonalidades, ritmos e leitura.
 ## Futuro
 Reconhecimento pelo microfone para avaliar execução; transcrição de gravações; eventual suporte multiusuário. Não implementar agora. Não atribuir acertos sem medir execução.

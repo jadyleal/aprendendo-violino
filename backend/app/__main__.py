@@ -3,6 +3,8 @@
 import argparse
 import socket
 import sys
+import threading
+import webbrowser
 
 import uvicorn
 
@@ -26,11 +28,26 @@ def abrir_porta(ip: str, porta: int) -> socket.socket:
     return s
 
 
+class Servidor(uvicorn.Server):
+    """Abre o navegador só quando o servidor já responde."""
+
+    def __init__(self, config: uvicorn.Config, abrir: str | None) -> None:
+        super().__init__(config)
+        self._abrir = abrir
+
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets=sockets)
+        if self.started and self._abrir:
+            # Em outra thread: abrir o navegador pode demorar, e o servidor precisa responder.
+            threading.Thread(target=webbrowser.open, args=(self._abrir,), daemon=True).start()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="app")
     parser.add_argument("--porta", type=int, default=8000)
     parser.add_argument("--somente-local", action="store_true",
                         help="não aceita conexões do celular")
+    parser.add_argument("--abrir", action="store_true", help="abre a página no navegador")
     args = parser.parse_args()
 
     ip_lan = None if args.somente_local else descobrir_ip_lan()
@@ -65,7 +82,8 @@ def main() -> int:
 
     # proxy_headers desligado: senão um cabeçalho poderia forjar o IP de origem.
     config = uvicorn.Config(app, log_level="warning", proxy_headers=False)
-    uvicorn.Server(config).run(sockets=portas)
+    endereco = f"http://localhost:{args.porta}"
+    Servidor(config, endereco if args.abrir else None).run(sockets=portas)
     return 0
 
 
