@@ -76,6 +76,7 @@ button:disabled { background: var(--borda); color: var(--texto-suave); cursor: n
   position: relative;
   display: grid;
   gap: 0.35rem;
+  align-content: start;
   justify-items: start;
   padding: 1rem 1.25rem;
   border: 1px solid var(--re);
@@ -294,3 +295,63 @@ progress { width: 100%; accent-color: var(--re); }
   .pendentes li > span { grid-column: 1 / -1; grid-row: 2; }
 }
 .pauta .duvida .alvo { fill: rgb(255 128 149 / 0.16); stroke: var(--erro); stroke-dasharray: 4 3; }
+
+.topo { flex-wrap: wrap; }
+.topo nav { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-left: auto; font-size: 1rem; font-weight: 400; }
+.topo nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 0.5rem; color: var(--texto); text-decoration: none; }
+.topo nav a:hover { background: var(--borda); }
+.topo nav a[aria-current] { font-weight: 700; box-shadow: inset 0 -3px var(--re); }
+@media (max-width: 480px) { .topo nav { width: 100%; margin: 0; justify-content: space-between; } }
+
+.continuar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--mi);
+  border-radius: 0.75rem;
+  background: var(--painel);
+  box-shadow: 0 0 18px rgb(255 157 60 / 0.25);
+  color: var(--texto);
+  text-decoration: none;
+}
+.continuar:hover { background: #1a2042; }
+.continuar strong { font-size: 1.2rem; overflow-wrap: anywhere; }
+.continuar span:last-child { margin-left: auto; color: var(--mi); }
+.filtros { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.filtros input { flex: 1 1 14rem; min-width: 0; }
+.filtros input, .filtros select { padding: 0 0.75rem; border: 1px solid var(--texto-suave); background: var(--fundo); color: var(--texto); }
+.partituras h2 { padding-right: 2.5rem; }
+button.estrela {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 2.75rem;
+  padding: 0;
+  background: transparent;
+  color: var(--texto-suave);
+  font-size: 1.5rem;
+}
+button.estrela[aria-pressed="true"] { color: var(--mi); }
+button.estrela:hover:not(:disabled) { background: var(--borda); }
+
+h3 { margin: 0; font-size: 1rem; }
+.numeros { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; }
+.numeros dt { color: var(--texto-suave); font-size: 0.875rem; }
+.numeros dd { font-size: 1.5rem; font-weight: 700; }
+.semana, .treinos { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.semana li { display: grid; grid-template-columns: 5rem 1fr 5.5rem; align-items: center; gap: 0.75rem; }
+.semana i { height: 0.75rem; border-radius: 0.4rem; background: var(--re); }
+.treinos li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.3rem 0; overflow-wrap: anywhere; }
+
+.licao ul { margin: 0; padding-left: 1.5rem; }
+.licao p, .licao ul { max-width: 65ch; }
+.exercicio .opcoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.exercicio .resultado { min-height: 3rem; }
+.exercicio .certa { border-color: var(--sol); color: var(--sol); }
+.exercicio .errada { border-color: var(--erro); color: var(--erro); }
+.entender summary { cursor: pointer; min-height: 2rem; }
+.entender dl { display: grid; gap: 0.75rem; }
+.entender dt { font-weight: 700; }
+.entender dd { color: var(--texto-suave); }

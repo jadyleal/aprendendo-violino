@@ -5,8 +5,10 @@ import { useRota } from "./rota";
 import { EntradaPin } from "./telas/EntradaPin";
 import { Importar } from "./telas/Importar";
 import { NovaPartitura } from "./telas/NovaPartitura";
+import { Progresso } from "./telas/Progresso";
 import { TelaImportacao } from "./telas/TelaImportacao";
 import { TelaPartitura } from "./telas/TelaPartitura";
+import { Teoria } from "./telas/Teoria";
 
 export function App() {
   const [acesso, setAcesso] = useState<EstadoAcesso | null>(null);
@@ -25,6 +27,16 @@ export function App() {
       <header className="topo">
         <img src="/icone.svg" alt="" width="36" height="36" />
         <span>Aprendendo Violino</span>
+        {acesso?.liberado && (
+          <nav aria-label="Principal">
+            {([["/", "Biblioteca"], ["/teoria", "Teoria"], ["/progresso", "Progresso"]] as const)
+              .map(([destino, nome]) => (
+                <a key={destino} href={`#${destino}`} aria-current={
+                  (destino === "/" ? rota === "/" : rota.startsWith(destino)) ? "page" : undefined
+                }>{nome}</a>
+              ))}
+          </nav>
+        )}
       </header>
       <main>
         {erro ? (
@@ -58,6 +70,9 @@ function Tela({ rota, acesso, aoPerderAcesso }: {
   const importacao = /^\/importacao\/(\d+)$/.exec(rota);
   if (importacao)
     return <TelaImportacao key={rota} id={Number(importacao[1])} aoPerderAcesso={aoPerderAcesso} />;
+  const teoria = /^\/teoria(?:\/(\w+))?$/.exec(rota);
+  if (teoria) return <Teoria topico={teoria[1] ?? null} />;
+  if (rota === "/progresso") return <Progresso aoPerderAcesso={aoPerderAcesso} />;
   if (rota === "/importar") return <Importar />;
   if (rota === "/nova") return <NovaPartitura />;
   return <Biblioteca acesso={acesso} aoPerderAcesso={aoPerderAcesso} />;

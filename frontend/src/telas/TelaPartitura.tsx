@@ -12,6 +12,7 @@ import {
   CORDAS, type NotaDigitada, candidatos, descreverDigitacao, digitar, mesmaDigitacao,
 } from "../musica/digitacao";
 import type { Aviso } from "../musica/importar";
+import { explicar } from "../musica/teoria";
 import { FIGURAS, NOME_FIGURA, ehQuialtera, nomeDuracao } from "../musica/tempo";
 import type { Conteudo, Evento, Partitura } from "../musica/tipos";
 import { nomeTonalidade } from "../musica/tonalidade";
@@ -258,6 +259,17 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
         <Detalhes evento={evento} nota={nota} quintas={compasso.quintas}
           prolongamento={ehProlongamento(conteudo, selecao.c, selecao.i)}
           agir={editando ? agir : null} />
+        <details className="entender">
+          <summary>Entender este trecho</summary>
+          <dl>
+            {explicar(conteudo, selecao.c, selecao.i).map((x) => (
+              <div key={x.topico}>
+                <dt>{x.titulo}</dt>
+                <dd>{x.texto} <a href={`#/teoria/${x.topico}`} aria-label={`Saber mais: ${x.titulo}`}>Saber mais</a></dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       </section>
 
       {editando && (

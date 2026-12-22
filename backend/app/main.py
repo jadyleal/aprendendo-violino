@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path as Caminho, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import acesso, importacoes, partituras
+from . import acesso, importacoes, partituras, treinos
 from .db import conectar, migrar
 from .exemplo import criar_exemplo
 from .reconhecimento import reconhecer
@@ -24,6 +24,10 @@ PASTA_FRONTEND = RAIZ / "frontend" / "dist"
 
 class PedidoPin(BaseModel):
     pin: str = Field(max_length=20)
+
+
+class PedidoFavorita(BaseModel):
+    favorita: bool
 
 
 class EstadoAcesso(BaseModel):
@@ -136,6 +140,25 @@ def criar_app(
     def apagar_partitura(score_id: int, con: Con) -> None:
         imp.apagar_da_partitura(con, score_id)
         partituras.apagar(con, score_id)
+
+    @protegidas.put("/partituras/{score_id}/favorita", status_code=204)
+    def favoritar_partitura(score_id: int, pedido: PedidoFavorita, con: Con) -> None:
+        partituras.favoritar(con, score_id, pedido.favorita)
+
+    @protegidas.get("/partituras/{score_id}/retomada")
+    def ver_retomada(score_id: int, con: Con) -> treinos.Retomada:
+        return treinos.retomada(con, score_id)
+
+    @protegidas.get("/sessoes")
+    def ver_historico(con: Con) -> treinos.Historico:
+        return treinos.historico(con)
+
+    @protegidas.put("/sessoes/{sessao_id}", status_code=204)
+    def gravar_sessao(
+        sessao_id: Annotated[str, Caminho(pattern="^[0-9a-f]{32}$")],
+        dados: treinos.DadosSessao, con: Con,
+    ) -> None:
+        treinos.gravar(con, sessao_id, dados)
 
     @protegidas.get("/importacoes")
     def listar_importacoes(con: Con) -> importacoes.ListaImportacoes:

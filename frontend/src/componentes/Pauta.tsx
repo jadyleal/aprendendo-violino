@@ -22,6 +22,7 @@ interface Props {
   compacta?: boolean;
   /** Compassos a conferir, marcados na pauta. */
   duvidas?: ReadonlySet<number>;
+  rotulo?: string;
 }
 
 const NENHUMA: ReadonlySet<number> = new Set();
@@ -30,6 +31,7 @@ const chave = (p: Posicao) => `${p.c}/${p.i}`;
 
 export function Pauta({
   conteudo, digitacoes, selecao, aoSelecionar, compacta = false, duvidas = NENHUMA,
+  rotulo = "Partitura. As notas também estão na lista do compasso, abaixo.",
 }: Props) {
   const area = useRef<HTMLDivElement>(null);
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);
@@ -104,8 +106,7 @@ export function Pauta({
     <div className={compacta ? "pauta compacta" : "pauta"}>
       {erro && <p className="erro" role="alert">Não foi possível desenhar a partitura.</p>}
       {!pronto && !erro && <p role="status">Preparando a partitura…</p>}
-      <div ref={area} onClick={clicar} role="img"
-        aria-label="Partitura. As notas também estão na lista do compasso, abaixo." />
+      <div ref={area} onClick={clicar} role="img" aria-label={rotulo} />
     </div>
   );
 }

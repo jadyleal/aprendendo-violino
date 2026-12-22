@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lerRetomada } from "../api";
 import { CampoNumero } from "../componentes/CampoNumero";
 import { Pauta } from "../componentes/Pauta";
 import { nomeAltura } from "../musica/alturas";
@@ -7,6 +8,7 @@ import { criarExecucao, indiceEm } from "../musica/execucao";
 import type { Partitura } from "../musica/tipos";
 import { Pista } from "../treino/Pista";
 import { type Preferencias, usePreferencias } from "../treino/preferencias";
+import { useSessao } from "../treino/sessao";
 import { useTreino } from "../treino/useTreino";
 
 const RETRATO = "(orientation: portrait) and (max-width: 700px)";
@@ -46,7 +48,36 @@ export function TelaTreino({ partitura }: { partitura: Partitura }) {
     k === 0 || inicioDoAndamento(partitura, execucao, k) <= evento.inicio + 1e-6).at(-1)!.bpm;
   const semSolucao = execucao.notas.filter((n) => !n.digitada?.digitacao).length;
 
-  const { alternar, passar, irPara } = t;
+  const { alternar, irPara } = t;
+  const noFim = t.evento === execucao.eventos.length - 1
+    && t.lerPosicao().real >= execucao.duracao - 0.01;
+  const { registrarPasso, falhou } = useSessao(t.tocando, {
+    partitura: partitura.id, velocidade: p.velocidade, modo: p.modo,
+    trecho: repetir ? { de: de - 1, ate: ate - 1 } : null,
+    compasso: noFim || evento.c === 0 ? null : evento.c,
+  });
+  const { passar: passarNota } = t;
+  const passar = useCallback((d: 1 | -1) => {
+    registrarPasso();
+    return passarNota(d);
+  }, [registrarPasso, passarNota]);
+
+  const [retomado, setRetomado] = useState<number | null>(null);
+  const mexeu = useRef(false);
+  if (t.tocando || t.evento > 0) mexeu.current = true;
+  useEffect(() => {
+    let vivo = true;
+    lerRetomada(partitura.id).then(({ compasso }) => {
+      // A partitura pode ter encolhido desde o último treino.
+      const alvo = compasso ? execucao.compassos[compasso] : undefined;
+      if (!vivo || mexeu.current || !alvo) return;
+      irPara(alvo.inicio);
+      setRetomado(compasso);
+    }, () => undefined); // Sem retomada, começa do início.
+    return () => {
+      vivo = false;
+    };
+  }, [partitura.id, execucao, irPara]);
   const pularCompasso = useCallback((d: 1 | -1) => {
     const alvo = execucao.compassos[Math.max(0, Math.min(ultimo - 1, evento.c + d))]!;
     irPara(alvo.inicio);
@@ -54,7 +85,10 @@ export function TelaTreino({ partitura }: { partitura: Partitura }) {
   const avancar = useCallback((d: 1 | -1) => (passo ? void passar(d) : pularCompasso(d)),
     [passo, passar, pularCompasso]);
   const principal = useCallback(() => void (passo ? passar(1) : alternar()), [passo, passar, alternar]);
-  const recomecar = useCallback(() => irPara(loop?.inicio ?? 0), [irPara, loop]);
+  const recomecar = useCallback(() => {
+    setRetomado(null);
+    irPara(loop?.inicio ?? 0);
+  }, [irPara, loop]);
 
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
@@ -114,6 +148,12 @@ export function TelaTreino({ partitura }: { partitura: Partitura }) {
           </button>
         )}
       </div>
+      {retomado !== null && !t.tocando && evento.c === retomado && (
+        <p className="suave" role="status">
+          Continuando do compasso {retomado + 1}, onde você parou. Use Recomeçar para voltar ao início.
+        </p>
+      )}
+      {falhou && <p className="erro">O tempo deste treino ainda não foi salvo. Vou tentar de novo.</p>}
       {t.erroSom && <p className="erro" role="alert">O navegador não liberou o som. Toque de novo.</p>}
       {semSolucao > 0 && (
         <p className="erro">

@@ -7,6 +7,7 @@ const PARTITURA = {
   id: 1, titulo: "Primeiros Passos", compositor: null, origem: "exemplo", favorita: false,
   compassos: 8, notas: 26, bpm: 72, formula_compasso: "4/4",
   tonalidade_quintas: 2, tonalidade_modo: "maior",
+  segundos_treinados: 0, ultimo_treino: null, retomar_compasso: null,
 };
 const LOCAL = { liberado: true, endereco_celular: "http://192.168.0.10:8000", pin: "012345" };
 const REMOTO = { liberado: true, endereco_celular: null, pin: null };
@@ -33,6 +34,34 @@ test("no computador mostra a biblioteca e como abrir no celular", async () => {
   screen.getByText("Ré maior · 4/4 · 72 BPM · 8 compassos · 26 notas");
   screen.getByText("012345");
   screen.getByText("http://192.168.0.10:8000");
+});
+
+test("biblioteca: continuar, buscar, favoritar e desfazer se falhar", async () => {
+  const outra = {
+    ...PARTITURA, id: 2, titulo: "Canção de Ninar", compositor: "Brahms",
+    segundos_treinados: 750, ultimo_treino: "2026-12-20T10:00:00Z", retomar_compasso: 6,
+  };
+  simularApi({
+    "GET /api/acesso": [[200, LOCAL]], "GET /api/partituras": [[200, [outra, PARTITURA]]],
+    "PUT /api/partituras/1/favorita": [[200, null], [500, null]],
+  });
+  render(<App />);
+  const continuar = await screen.findByText("Continuar treinando");
+  expect(continuar.closest("a")!.getAttribute("href")).toBe("#/partitura/2/treinar");
+  screen.getByText("Do compasso 7");
+  screen.getByText("Treino: 13 min");
+  fireEvent.change(screen.getByLabelText("Buscar por título ou compositor"), { target: { value: "cancao" } });
+  expect(screen.queryByText("Primeiros Passos")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Buscar por título ou compositor"), { target: { value: "" } });
+  const estrela = () => screen.getByLabelText("Favoritar Primeiros Passos");
+  fireEvent.click(estrela());
+  expect(estrela().getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByText("★ Favoritas"));
+  expect(screen.queryByLabelText("Favoritar Canção de Ninar")).toBeNull();
+  fireEvent.click(screen.getByText("★ Favoritas"));
+  await new Promise((r) => setTimeout(r));
+  fireEvent.click(estrela());
+  await screen.findByRole("alert");
 });
 
 test("no celular pede o PIN, mostra o erro e depois libera", async () => {

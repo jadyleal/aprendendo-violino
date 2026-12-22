@@ -1,7 +1,7 @@
 # Aprendendo Violino
 Aplicação pessoal para aprender violino, inspirada em jogos musicais. Roda no computador e pode ser aberta no celular pela mesma rede.
 
-**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição), importação por foto ou MusicXML, editor para criar e corrigir músicas e treino com pista, som e metrônomo. O andamento está em [PROGRESS.md](PROGRESS.md).
+**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição), importação por foto ou MusicXML, editor para criar e corrigir músicas, treino com pista, som e metrônomo, favoritas, histórico de treino e teoria com exercícios. O andamento está em [PROGRESS.md](PROGRESS.md).
 
 ## Requisitos
 Windows, [Node.js](https://nodejs.org) 26 e [Python](https://www.python.org) 3.14.
@@ -38,6 +38,11 @@ Abra uma música e clique em **Treinar**. A nota deve ser tocada quando o começ
 - Dá para repetir um trecho, esconder a partitura e ajustar melodia e metrônomo separadamente. As preferências ficam em cada aparelho.
 
 O som é sintetizado, não uma gravação de violino. O aplicativo não ouve nem avalia o que você toca. O treino pausa se você trocar de aba ou bloquear o celular.
+
+Ao voltar, a música continua do compasso em que você parou, mesmo em outro aparelho. **Progresso** mostra o tempo treinado por dia e por música.
+
+## Teoria
+**Teoria** explica notas, cordas e dedos, ritmo, compassos, tonalidade e escalas, com exercícios. Em Escalas, escolha a tonalidade e clique em **Salvar e treinar**. Dentro de uma música, abra **Entender este trecho** para a explicação da nota selecionada.
 
 ## Editar
 Abra uma música e clique em **Editar**, ou crie uma em **Nova partitura**. Escolha a duração, escreva as notas pelos botões ou pelo teclado (A a G) e salve. Os atalhos estão na própria tela. O que sobra do compasso vira pausa. Se a música tiver sido salva em outro aparelho, a aplicação avisa em vez de sobrescrever.

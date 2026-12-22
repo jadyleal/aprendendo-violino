@@ -18,7 +18,31 @@ export interface ResumoPartitura {
   formula_compasso: string | null;
   tonalidade_quintas: number | null;
   tonalidade_modo: "maior" | "menor" | null;
+  segundos_treinados: number;
+  ultimo_treino: string | null;
+  /** Compasso, a partir de 0, em que o último treino parou. */
+  retomar_compasso: number | null;
 }
+
+export interface DadosSessao {
+  partitura: number;
+  segundos: number;
+  velocidade: number;
+  modo: "continuo" | "passo";
+  /** Compassos repetidos, a partir de 0, inclusive. */
+  trecho: { de: number; ate: number } | null;
+  /** Onde retomar; nulo no começo ou depois do fim. */
+  compasso: number | null;
+}
+
+export interface Sessao extends Omit<DadosSessao, "partitura" | "compasso"> {
+  id: string;
+  partitura: number | null;
+  titulo: string;
+  inicio: string;
+}
+
+export interface Historico { total_segundos: number; total_sessoes: number; sessoes: Sessao[] }
 
 export class ErroApi extends Error {
   readonly status: number;
@@ -61,6 +85,18 @@ export const listarPartituras = () => pedir<ResumoPartitura[]>("/partituras");
 const comCorpo = (method: string, corpo: unknown): RequestInit => ({
   method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
 });
+
+export const favoritar = (id: number, favorita: boolean) =>
+  pedir<null>(`/partituras/${id}/favorita`, comCorpo("PUT", { favorita }));
+
+export const listarSessoes = () => pedir<Historico>("/sessoes");
+
+/** keepalive: o envio termina mesmo se a página for fechada. */
+export const salvarSessao = (id: string, d: DadosSessao) =>
+  pedir<null>(`/sessoes/${id}`, { ...comCorpo("PUT", d), keepalive: true });
+
+export const lerRetomada = (id: number) =>
+  pedir<{ compasso: number | null }>(`/partituras/${id}/retomada`);
 
 export type EstadoImportacao =
   "recebendo" | "na_fila" | "processando" | "pronta" | "falhou" | "concluida";

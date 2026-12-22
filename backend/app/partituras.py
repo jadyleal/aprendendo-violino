@@ -148,6 +148,10 @@ class ResumoPartitura(BaseModel):
     formula_compasso: str | None
     tonalidade_quintas: int | None
     tonalidade_modo: Modo | None
+    segundos_treinados: int
+    ultimo_treino: str | None
+    #: Compasso (a partir de 0) em que o último treino parou.
+    retomar_compasso: int | None
 
 
 class NaoEncontrada(Exception):
@@ -169,9 +173,15 @@ def listar(con: sqlite3.Connection) -> list[ResumoPartitura]:
                (SELECT bpm FROM tempo_change WHERE score_id = s.id
                  ORDER BY tick LIMIT 1) AS bpm,
                p.time_beats || '/' || p.time_beat_type AS formula_compasso,
-               p.key_fifths AS tonalidade_quintas, p.key_mode AS tonalidade_modo
+               p.key_fifths AS tonalidade_quintas, p.key_mode AS tonalidade_modo,
+               (SELECT coalesce(sum(active_seconds), 0) FROM practice_session
+                 WHERE score_id = s.id) AS segundos_treinados,
+               t.updated_at AS ultimo_treino, t.last_measure AS retomar_compasso
           FROM score s
           LEFT JOIN measure p ON p.score_id = s.id AND p.idx = 0
+          LEFT JOIN practice_session t ON t.rowid = (
+               SELECT rowid FROM practice_session WHERE score_id = s.id
+                ORDER BY updated_at DESC, rowid DESC LIMIT 1)
          ORDER BY s.title COLLATE NOCASE, s.id
         """
     ).fetchall()
@@ -280,6 +290,12 @@ def alterar(con: sqlite3.Connection, score_id: int, nova: Alteracao) -> Partitur
     con.execute("DELETE FROM tempo_change WHERE score_id = ?", (score_id,))
     _gravar_musica(con, score_id, nova)
     return ler(con, score_id)
+
+
+def favoritar(con: sqlite3.Connection, score_id: int, favorita: bool) -> None:
+    if con.execute("UPDATE score SET favorite = ? WHERE id = ?",
+                   (favorita, score_id)).rowcount == 0:
+        raise NaoEncontrada
 
 
 def apagar(con: sqlite3.Connection, score_id: int) -> None:

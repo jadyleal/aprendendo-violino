@@ -2,7 +2,7 @@
 Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa.
 
 **Última atualização:** 21/12/2026
-**Situação:** etapa 4 (importação por foto) implementada e testada; aguardando a avaliação do usuário.
+**Situação:** etapa 5 (biblioteca, histórico e teoria) implementada e testada; aguardando a avaliação do usuário.
 
 ## Etapas
 | Etapa | Situação |
@@ -12,9 +12,9 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | Teste isolado do Audiveris | Concluído; faltam fotos de câmera |
 | 2. Motor musical e editor básico | Concluída |
 | 3. Pista, partitura sincronizada e áudio | Concluída e aprovada |
-| 4. Importação fotográfica e OMR | Implementada; aguardando avaliação do usuário |
-| 5. Biblioteca completa, histórico e teoria | Próxima, depende de aprovação |
-| 6. Refinamento, acessibilidade, backup, instalação | Pendente |
+| 4. Importação fotográfica e OMR | Concluída e aprovada |
+| 5. Biblioteca completa, histórico e teoria | Implementada; aguardando avaliação do usuário |
+| 6. Refinamento, acessibilidade, backup, instalação | Próxima, depende de aprovação |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -54,6 +54,17 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Nada entra na biblioteca antes de o usuário salvar a revisão. O aviso some quando o compasso é corrigido ou marcado como certo.
 - Arquivos em `dados/importacoes/<id>/`, com nomes internos fixos. Apagar a partitura apaga também o original.
 - Audiveris e dados de texto são baixados por `instalar-reconhecimento.cmd`, com hash conferido, sem instalação no Windows.
+
+- Histórico: cada visita ao treino é uma sessão com identificador criado no aparelho e reenviada a cada 15 s, ao pausar e ao fechar a página. Só conta o tempo tocando; no passo a passo, até 15 s entre notas. Menos de 5 s não é gravado. Meia hora parado inicia outra sessão.
+- Retomada: vale o compasso em que o último treino da música parou, em qualquer aparelho. Terminar a música volta ao começo.
+- O histórico sobrevive à partitura apagada, com o título copiado. Registra prática, nunca acertos ao tocar.
+- Teoria: explicações do trecho e respostas dos exercícios são calculadas pelo motor (`musica/teoria.ts`, `musica/exercicios.ts`), não escritas à mão. O placar dos exercícios vale só para a visita.
+- Escalas geradas entram na biblioteca como partituras comuns; pedir a mesma de novo abre a que já existe.
+
+## Verificado na etapa 5
+- 59 testes do backend, 116 da interface e do motor, e checagem de tipos. Inclui as 30 escalas: intervalos, extensão e digitação.
+- No Chrome, em cópia isolada: gravação ao pausar e ao fechar a aba, retomada, passo a passo, favorita e histórico depois de reiniciar o servidor, os cinco exercícios e telas de 390 px sem rolagem lateral. Testes das etapas 2, 3 e 4 repetidos.
+- **Não verificado:** celular real; textos de teoria ainda não revistos por um professor.
 
 ## Verificado na etapa 4
 - 45 testes do backend, 68 da interface e do motor, e checagem de tipos.
@@ -107,5 +118,5 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Seu Python fica em `%LOCALAPPDATA%\Programs\Python\Python314`.
 
 ## Próximos passos
-1. Usuário: importar as três imagens e, se possível, uma foto de papel tirada com o celular.
-2. Etapa 5: favoritos, histórico, retomada e teoria, após aprovação.
+1. Usuário: experimentar histórico, retomada, teoria e exercícios; se possível, importar uma foto de papel tirada com o celular.
+2. Etapa 6: acabamento, acessibilidade, backup e instalação, após aprovação.

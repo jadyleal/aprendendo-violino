@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ErroApi, type EstadoAcesso, type EstadoImportacao, type ResumoImportacao, type ResumoPartitura,
-  listarImportacoes, listarPartituras,
+  favoritar, listarImportacoes, listarPartituras,
 } from "../api";
 import { nomeTonalidade } from "../musica/tonalidade";
+import { duracaoTreino } from "../treino/historico";
 
 const ORIGENS = { exemplo: "Exemplo", criada: "Criada", importada: "Importada" };
 
@@ -11,6 +12,11 @@ const SITUACAO: Partial<Record<EstadoImportacao, string>> = {
   na_fila: "Na fila", processando: "Lendo a partitura…", pronta: "Pronta para conferir",
   falhou: "Não foi possível ler",
 };
+
+type Ordem = "titulo" | "recentes" | "novas";
+
+/** Ignora maiúsculas e acentos: "musica" encontra "Música". */
+const simplificar = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 interface Props {
   acesso: EstadoAcesso;
@@ -21,6 +27,34 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
   const [partituras, setPartituras] = useState<ResumoPartitura[] | null>(null);
   const [importacoes, setImportacoes] = useState<ResumoImportacao[]>([]);
   const [erro, setErro] = useState<string | null>(null);
+
+  const [busca, setBusca] = useState("");
+  const [soFavoritas, setSoFavoritas] = useState(false);
+  const [ordem, setOrdem] = useState<Ordem>("titulo");
+
+  const visiveis = useMemo(() => {
+    const termo = simplificar(busca.trim());
+    const lista = (partituras ?? []).filter((p) => (!soFavoritas || p.favorita)
+      && simplificar(`${p.titulo} ${p.compositor ?? ""}`).includes(termo));
+    // A lista já vem por título.
+    if (ordem === "novas") lista.sort((a, b) => b.id - a.id);
+    if (ordem === "recentes")
+      lista.sort((a, b) => (b.ultimo_treino ?? "").localeCompare(a.ultimo_treino ?? ""));
+    return lista;
+  }, [partituras, busca, soFavoritas, ordem]);
+  const ultima = useMemo(() => (partituras ?? []).filter((p) => p.ultimo_treino)
+    .reduce<ResumoPartitura | null>((a, b) => (a && a.ultimo_treino! >= b.ultimo_treino! ? a : b), null),
+  [partituras]);
+
+  function mudarFavorita(p: ResumoPartitura) {
+    const marcar = (favorita: boolean) => setPartituras((lista) =>
+      lista?.map((x) => (x.id === p.id ? { ...x, favorita } : x)) ?? null);
+    marcar(!p.favorita);
+    favoritar(p.id, !p.favorita).catch((e: Error) => {
+      marcar(p.favorita);
+      setErro(e.message);
+    });
+  }
 
   const carregar = useCallback(() => {
     setErro(null);
@@ -80,9 +114,36 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
       ) : partituras.length === 0 ? (
         <p>Nenhuma partitura salva.</p>
       ) : (
-        <ul className="partituras">
-          {partituras.map((p) => <Cartao key={p.id} partitura={p} />)}
-        </ul>
+        <>
+          {ultima && (
+            <a className="continuar" href={`#/partitura/${ultima.id}/treinar`}>
+              <span>Continuar treinando</span>
+              <strong>{ultima.titulo}</strong>
+              <span>
+                {ultima.retomar_compasso ? `Do compasso ${ultima.retomar_compasso + 1}` : "Do começo"}
+              </span>
+            </a>
+          )}
+          <div className="filtros">
+            <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por título ou compositor" aria-label="Buscar por título ou compositor" />
+            <button type="button" className="secundario" aria-pressed={soFavoritas}
+              onClick={() => setSoFavoritas(!soFavoritas)}>★ Favoritas</button>
+            <select value={ordem} aria-label="Ordenar" onChange={(e) => setOrdem(e.target.value as Ordem)}>
+              <option value="titulo">Por título</option>
+              <option value="recentes">Treinadas há pouco</option>
+              <option value="novas">Adicionadas há pouco</option>
+            </select>
+          </div>
+          {visiveis.length === 0 ? (
+            <p>{soFavoritas && !busca.trim()
+              ? "Nenhuma favorita ainda. Toque na estrela de uma música." : "Nenhuma música encontrada."}</p>
+          ) : (
+            <ul className="partituras">
+              {visiveis.map((p) => <Cartao key={p.id} partitura={p} aoFavoritar={mudarFavorita} />)}
+            </ul>
+          )}
+        </>
       )}
       {acesso.pin && (
         <section className="celular" aria-labelledby="titulo-celular">
@@ -104,7 +165,9 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
   );
 }
 
-function Cartao({ partitura: p }: { partitura: ResumoPartitura }) {
+function Cartao({ partitura: p, aoFavoritar }: {
+  partitura: ResumoPartitura; aoFavoritar: (p: ResumoPartitura) => void;
+}) {
   const detalhes = [
     p.tonalidade_quintas !== null && p.tonalidade_modo !== null &&
       nomeTonalidade(p.tonalidade_quintas, p.tonalidade_modo),
@@ -118,7 +181,13 @@ function Cartao({ partitura: p }: { partitura: ResumoPartitura }) {
       <h2><a href={`#/partitura/${p.id}`}>{p.titulo}</a></h2>
       {p.compositor && <p>{p.compositor}</p>}
       <p className="detalhes">{detalhes.join(" · ")}</p>
+      {p.segundos_treinados > 0 &&
+        <p>Treino: {duracaoTreino(p.segundos_treinados)}</p>}
       <span className="origem">{ORIGENS[p.origem]}</span>
+      <button type="button" className="estrela" aria-pressed={p.favorita}
+        aria-label={`Favoritar ${p.titulo}`} onClick={() => aoFavoritar(p)}>
+        {p.favorita ? "★" : "☆"}
+      </button>
     </li>
   );
 }
