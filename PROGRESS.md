@@ -2,7 +2,7 @@
 Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa.
 
 **Última atualização:** 22/12/2026
-**Situação:** etapa 6 implementada e testada, com a exclusão de músicas pedida pelo usuário. É a última da primeira versão; aguardando a avaliação do usuário.
+**Situação:** primeira versão completa. Abertura em janela própria (pedida pelo usuário) implementada e testada; aguardando a avaliação do usuário.
 
 ## Etapas
 | Etapa | Situação |
@@ -16,6 +16,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | 5. Biblioteca completa, histórico e teoria | Concluída e aprovada |
 | Mudança de tom (pedido em 22/12/2026) | Concluída e aprovada |
 | 6. Refinamento, acessibilidade, backup, instalação; excluir músicas | Implementada; aguardando avaliação do usuário |
+| Abrir por ícone, em janela própria (pedido em 22/12/2026) | Implementada; aguardando avaliação do usuário |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -68,6 +69,18 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Exclusão: confirmação única em `frontend/src/exclusao.ts`, usada na biblioteca, na página da música e no editor. É definitiva; o histórico de treino fica.
 - Cópia de segurança: só pelo computador. Sem PIN nem aparelhos liberados. Ao restaurar, o arquivo é conferido por inteiro (nomes, integridade, estrutura do banco) antes de qualquer mudança; o estado atual é guardado em `dados/copias`; uma falha no meio devolve tudo ao que era.
 - `iniciar.cmd` abre o navegador; `iniciar.ps1` sozinho não abre, para testes. Se o aplicativo já estiver aberto, `iniciar.cmd` só abre a página.
+
+- Janela própria: `app.janela`, aberto por `pythonw` (sem console), prepara com `iniciar.ps1 -SoPreparar`, liga o servidor escondido e abre o Chrome ou o Edge em modo aplicativo, com perfil em `dados/janela`. O fim da janela é o fim desse perfil (`lockfile`). O servidor é o mesmo `python.exe`, para a regra do firewall continuar valendo.
+- Desligamento por `POST /api/aplicativo/encerrar`, só do computador. Com celular ativo nos últimos 10 minutos ou foto em leitura, o usuário escolhe; se preferir manter, `vida.py` desliga quando tudo parar. Servidor aberto por `iniciar.cmd` nunca é desligado pela janela.
+- Um `.exe` completo (sem Python nem Node) foi adiado: só compensa para distribuir a outras pessoas.
+- A janela própria tem perfil separado: as preferências de treino do navegador não passam para ela.
+
+## Verificado na janela própria
+- 73 testes do backend, 155 da interface e do motor, e checagem de tipos.
+- Ciclo real na cópia isolada, com o Chrome: abrir, segundo clique, fechar uma de duas janelas, desligar ao fechar a última, servidor derrubado por fora, foto em leitura e reabrir durante a espera. Nenhum processo sobrou.
+- Com o Edge, abrir e fechar. Abre em cerca de 2,3 s e desliga em 1,3 s neste computador.
+- Se o iniciador for encerrado à força, o servidor fica ligado; o próximo clique no ícone o reaproveita e o desliga ao fechar.
+- **Não verificado:** a versão nova de `criar-atalho.cmd` e um celular real conectado ao fechar.
 
 ## Verificado na etapa 6
 - 69 testes do backend, 155 da interface e do motor, e checagem de tipos. Inclui cópias danificadas, alheias, de versão mais nova e com nomes maliciosos.

@@ -7,9 +7,11 @@ Aplicação pessoal para aprender violino, inspirada em jogos musicais. Roda no 
 Windows, [Python](https://www.python.org/downloads/) 3.14 e [Node.js](https://nodejs.org) 26. São gratuitos: baixe, instale com as opções padrão e siga em frente. Se faltar algum, `iniciar.cmd` avisa.
 
 ## Iniciar
-Dê dois cliques em `iniciar.cmd`. Na primeira vez ele baixa as dependências (precisa de internet). A página abre sozinha no navegador; se não abrir, use http://localhost:8000. Para encerrar, feche a janela preta ou use Ctrl+C nela.
+Uma única vez, dê dois cliques em `criar-atalho.cmd`. Ele baixa o que falta (precisa de internet) e cria o ícone **Aprendendo Violino** na área de trabalho.
 
-Para ter um atalho com ícone na área de trabalho, dê dois cliques em `criar-atalho.cmd`, uma única vez.
+Depois, é só abrir por esse ícone. O aplicativo aparece em janela própria e desliga quando você a fecha. Se o celular tiver usado o aplicativo há pouco, ou se uma foto estiver sendo lida, ele pergunta antes de desligar. A janela própria precisa do Chrome ou do Edge, que já vem no Windows.
+
+Se algo der errado, o registro fica em `dados\aplicativo.log`. O modo antigo continua disponível: `iniciar.cmd` mostra o console e abre http://localhost:8000 no navegador. Para encerrar, feche o console.
 
 Opções: `iniciar.cmd -Porta 8001` e `iniciar.cmd -SomenteLocal` (sem acesso pelo celular).
 
@@ -19,7 +21,7 @@ Opções: `iniciar.cmd -Porta 8001` e `iniciar.cmd -SomenteLocal` (sem acesso pe
 2. Com o celular na mesma rede, abra o endereço mostrado na biblioteca do computador.
 3. Digite o PIN. O aparelho fica liberado por 180 dias.
 
-Se o endereço do computador mudar, reinicie a aplicação. Se ela escolher a rede errada, defina a variável de ambiente `VIOLINO_IP_LAN`. Para desfazer a liberação: `liberar-firewall.ps1 -Remover`.
+O celular só funciona enquanto o aplicativo estiver aberto no computador. Se o endereço do computador mudar, reinicie a aplicação. Se ela escolher a rede errada, defina a variável de ambiente `VIOLINO_IP_LAN`. Para desfazer a liberação: `liberar-firewall.ps1 -Remover`.
 
 A conexão é HTTP, sem criptografia: use apenas em redes de confiança e não exponha à internet.
 
@@ -65,7 +67,7 @@ No computador, no fim da biblioteca:
 O PIN e os celulares liberados não vão na cópia. As preferências de treino ficam em cada aparelho e também não.
 
 ## Mudar de computador
-Encerre o aplicativo e copie a pasta do projeto, menos `backend\.venv`, que pertence ao computador antigo e é refeita. As músicas vão junto, na pasta `dados`. No outro computador, abra `iniciar.cmd`.
+Encerre o aplicativo e copie a pasta do projeto, menos `backend\.venv`, que pertence ao computador antigo e é refeita. As músicas vão junto, na pasta `dados`. No outro computador, abra `criar-atalho.cmd`.
 
 ## Dados
 As músicas ficam em `dados\violino.db` e os originais importados em `dados\importacoes`.

@@ -20,6 +20,7 @@ from . import acesso, copia, importacoes, partituras, treinos
 from .db import conectar, migrar
 from .exemplo import criar_exemplo
 from .reconhecimento import reconhecer
+from .vida import Vida
 
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_DADOS = RAIZ / "dados"
@@ -32,6 +33,18 @@ class PedidoPin(BaseModel):
 
 class PedidoTom(BaseModel):
     quintas: int | None = Field(ge=-7, le=7)
+
+
+class PedidoEncerrar(BaseModel):
+    #: Só desligar quando o celular e a leitura de fotos terminarem.
+    esperar: bool
+
+
+class EstadoAplicativo(BaseModel):
+    #: Falso se foi aberto por iniciar.cmd, que tem a própria janela.
+    aplicativo: bool
+    celular: bool
+    lendo_foto: bool
 
 
 class PedidoFavorita(BaseModel):
@@ -51,6 +64,7 @@ def criar_app(
     ip_lan: str | None = None,
     porta: int = 8000,
     reconhecedor: Callable[[bytes, Path], list[str]] = reconhecer,
+    vida: Vida | None = None,
 ) -> FastAPI:
     migrar(banco)
     with conectar(banco) as con:
@@ -75,6 +89,8 @@ def criar_app(
             and urlsplit(origem).hostname not in nomes
         ):
             return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
+        if vida and not acesso.eh_local(request.client.host if request.client else None):
+            vida.registrar_celular()
         return await call_next(request)
 
     def obter_con() -> Iterator[sqlite3.Connection]:
@@ -220,6 +236,30 @@ def criar_app(
     def so_no_computador(request: Request) -> None:
         if not acesso.eh_local(request.client.host if request.client else None):
             raise HTTPException(403, "Faça isto no computador em que o aplicativo está instalado.")
+
+    def lendo_foto() -> bool:
+        with conectar(banco) as con:
+            return con.execute("SELECT 1 FROM import_job WHERE status IN ('na_fila', 'processando')"
+                               ).fetchone() is not None
+
+    @protegidas.get("/aplicativo", dependencies=[Depends(so_no_computador)])
+    def ver_aplicativo() -> EstadoAplicativo:
+        return EstadoAplicativo(aplicativo=vida is not None, lendo_foto=lendo_foto(),
+                                celular=vida is not None and vida.celular_em_uso)
+
+    @protegidas.post("/aplicativo/manter", status_code=204, dependencies=[Depends(so_no_computador)])
+    def manter_aplicativo() -> None:
+        if vida:
+            vida.manter()
+
+    @protegidas.post("/aplicativo/encerrar", status_code=204, dependencies=[Depends(so_no_computador)])
+    def encerrar_aplicativo(pedido: PedidoEncerrar) -> None:
+        if not vida:
+            raise HTTPException(409, "Feche pela janela em que o aplicativo foi aberto.")
+        if pedido.esperar:
+            vida.encerrar_quando_ocioso(lendo_foto)
+        else:
+            vida.encerrar()
 
     @protegidas.get("/copia", dependencies=[Depends(so_no_computador)])
     def baixar_copia() -> FileResponse:

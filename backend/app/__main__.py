@@ -12,6 +12,7 @@ from . import acesso
 from .db import conectar
 from .main import PASTA_DADOS, PASTA_FRONTEND, criar_app
 from .rede import descobrir_ip_lan
+from .vida import Vida
 
 
 def abrir_porta(ip: str, porta: int) -> socket.socket:
@@ -48,6 +49,8 @@ def main() -> int:
     parser.add_argument("--somente-local", action="store_true",
                         help="não aceita conexões do celular")
     parser.add_argument("--abrir", action="store_true", help="abre a página no navegador")
+    parser.add_argument("--aplicativo", action="store_true",
+                        help="usado por app.janela, que desliga o servidor ao fechar")
     args = parser.parse_args()
 
     ip_lan = None if args.somente_local else descobrir_ip_lan()
@@ -66,7 +69,14 @@ def main() -> int:
         pass  # IPv6 desligado: o endereço IPv4 continua funcionando.
 
     banco = PASTA_DADOS / "violino.db"
-    app = criar_app(banco, ip_lan=ip_lan, porta=args.porta)
+    servidores: list[Servidor] = []
+
+    def encerrar() -> None:
+        for s in servidores:
+            s.should_exit = True
+
+    app = criar_app(banco, ip_lan=ip_lan, porta=args.porta,
+                    vida=Vida(encerrar) if args.aplicativo else None)
     with conectar(banco) as con:
         pin = acesso.obter_pin(con)
 
@@ -81,9 +91,11 @@ def main() -> int:
     print("  Para encerrar: Ctrl+C\n", flush=True)
 
     # proxy_headers desligado: senão um cabeçalho poderia forjar o IP de origem.
-    config = uvicorn.Config(app, log_level="warning", proxy_headers=False)
+    config = uvicorn.Config(app, log_level="warning", proxy_headers=False,
+                            timeout_graceful_shutdown=5)
     endereco = f"http://localhost:{args.porta}"
-    Servidor(config, endereco if args.abrir else None).run(sockets=portas)
+    servidores.append(Servidor(config, endereco if args.abrir else None))
+    servidores[0].run(sockets=portas)
     return 0
 
 

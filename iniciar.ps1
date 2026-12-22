@@ -1,5 +1,5 @@
 # Prepara o que faltar, compila a interface se mudou e inicia o servidor.
-param([int]$Porta = 8000, [switch]$SomenteLocal, [switch]$Abrir)
+param([int]$Porta = 8000, [switch]$SomenteLocal, [switch]$Abrir, [switch]$SoPreparar)
 $ErrorActionPreference = 'Stop'
 $env:Path += ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 $backend = Join-Path $PSScriptRoot 'backend'
@@ -11,7 +11,7 @@ function Assert-Sucesso([string]$Etapa) {
 }
 
 # Antes de compilar: senao a tela nova conversaria com o servidor antigo.
-if (Get-NetTCPConnection -LocalPort $Porta -State Listen -ErrorAction SilentlyContinue) {
+if (-not $SoPreparar -and (Get-NetTCPConnection -LocalPort $Porta -State Listen -ErrorAction SilentlyContinue)) {
     $nosso = $false
     try { $nosso = (Invoke-RestMethod "http://localhost:$Porta/api/saude" -TimeoutSec 5).estado -eq 'ok' } catch {}
     if ($Abrir -and $nosso) {
@@ -68,6 +68,8 @@ try {
         npm.cmd run build; Assert-Sucesso 'compilar a interface'
     }
 } finally { Pop-Location }
+
+if ($SoPreparar) { exit 0 }
 
 $argumentos = @('-m', 'app', '--porta', $Porta)
 if ($SomenteLocal) { $argumentos += '--somente-local' }
