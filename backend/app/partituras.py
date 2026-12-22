@@ -132,6 +132,8 @@ class Partitura(Conteudo):
     id: int
     revisao: int
     origem: Origem
+    #: Importação com os arquivos originais, se houver.
+    importacao: int | None = None
 
 
 class ResumoPartitura(BaseModel):
@@ -199,6 +201,8 @@ def ler(con: sqlite3.Connection, score_id: int) -> Partitura:
         ))
     return Partitura(
         id=s["id"], revisao=s["revision"], origem=s["origin"], titulo=s["title"],
+        importacao=next((j["id"] for j in con.execute(
+            "SELECT id FROM import_job WHERE score_id = ?", (score_id,))), None),
         compositor=s["composer"],
         andamentos=[
             Andamento(tick=a["tick"], bpm=a["bpm"], pulso=a["beat_ticks"])
@@ -246,10 +250,10 @@ def _gravar_musica(con: sqlite3.Connection, score_id: int, c: Conteudo) -> None:
                 )
 
 
-def criar(con: sqlite3.Connection, c: Conteudo) -> Partitura:
+def criar(con: sqlite3.Connection, c: Conteudo, origem: Origem = "criada") -> Partitura:
     score_id = con.execute(
-        "INSERT INTO score (title, composer, origin) VALUES (?, ?, 'criada')",
-        (c.titulo, c.compositor),
+        "INSERT INTO score (title, composer, origin) VALUES (?, ?, ?)",
+        (c.titulo, c.compositor, origem),
     ).lastrowid
     _gravar_musica(con, score_id, c)
     return ler(con, score_id)
@@ -263,7 +267,7 @@ def alterar(con: sqlite3.Connection, score_id: int, nova: Alteracao) -> Partitur
         raise ConflitoRevisao
     con.execute(
         "INSERT INTO score_revision (score_id, revision, content) VALUES (?, ?, ?)",
-        (score_id, atual.revisao, atual.model_dump_json(exclude={"id", "revisao", "origem"})),
+        (score_id, atual.revisao, atual.model_dump_json(exclude={"id", "revisao", "origem", "importacao"})),
     )
     con.execute("DELETE FROM score_revision WHERE score_id = ? AND revision <= ?",
                 (score_id, atual.revisao - MAX_REVISOES))

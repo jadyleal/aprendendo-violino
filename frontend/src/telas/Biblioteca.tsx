@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { ErroApi, type EstadoAcesso, listarPartituras, type ResumoPartitura } from "../api";
+import {
+  ErroApi, type EstadoAcesso, type EstadoImportacao, type ResumoImportacao, type ResumoPartitura,
+  listarImportacoes, listarPartituras,
+} from "../api";
 import { nomeTonalidade } from "../musica/tonalidade";
 
 const ORIGENS = { exemplo: "Exemplo", criada: "Criada", importada: "Importada" };
+
+const SITUACAO: Partial<Record<EstadoImportacao, string>> = {
+  na_fila: "Na fila", processando: "Lendo a partitura…", pronta: "Pronta para conferir",
+  falhou: "Não foi possível ler",
+};
 
 interface Props {
   acesso: EstadoAcesso;
@@ -11,6 +19,7 @@ interface Props {
 
 export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
   const [partituras, setPartituras] = useState<ResumoPartitura[] | null>(null);
+  const [importacoes, setImportacoes] = useState<ResumoImportacao[]>([]);
   const [erro, setErro] = useState<string | null>(null);
 
   const carregar = useCallback(() => {
@@ -23,12 +32,44 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
 
   useEffect(carregar, [carregar]);
 
+  useEffect(() => {
+    let vivo = true;
+    let espera = 0;
+    const consultar = () => listarImportacoes().then(({ itens }) => {
+      if (!vivo) return;
+      setImportacoes(itens);
+      if (itens.some((i) => i.estado === "na_fila" || i.estado === "processando"))
+        espera = window.setTimeout(consultar, 3000);
+    }, () => { /* A lista de partituras já mostra a falha de conexão. */ });
+    void consultar();
+    return () => {
+      vivo = false;
+      clearTimeout(espera);
+    };
+  }, []);
+
   return (
     <>
       <div className="cabecalho">
         <h1>Biblioteca</h1>
-        <a className="botao" href="#/nova">Nova partitura</a>
+        <div className="acoes">
+          <a className="botao" href="#/importar">Importar foto</a>
+          <a className="botao secundario" href="#/nova">Nova partitura</a>
+        </div>
       </div>
+      {importacoes.length > 0 && (
+        <section className="painel" aria-labelledby="titulo-importacoes">
+          <h2 id="titulo-importacoes">Importações</h2>
+          <ul className="importacoes">
+            {importacoes.map((i) => (
+              <li key={i.id}>
+                <a href={`#/importacao/${i.id}`}>{i.nomes.join(", ")}</a>
+                <span className={i.estado === "falhou" ? "erro" : "suave"}>{SITUACAO[i.estado]}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {erro ? (
         <div className="aviso" role="alert">
           <p>{erro}</p>

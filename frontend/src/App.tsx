@@ -3,7 +3,9 @@ import { type EstadoAcesso, verAcesso } from "./api";
 import { Biblioteca } from "./telas/Biblioteca";
 import { useRota } from "./rota";
 import { EntradaPin } from "./telas/EntradaPin";
+import { Importar } from "./telas/Importar";
 import { NovaPartitura } from "./telas/NovaPartitura";
+import { TelaImportacao } from "./telas/TelaImportacao";
 import { TelaPartitura } from "./telas/TelaPartitura";
 
 export function App() {
@@ -53,6 +55,10 @@ function Tela({ rota, acesso, aoPerderAcesso }: {
         aoPerderAcesso={aoPerderAcesso} />
     );
   }
+  const importacao = /^\/importacao\/(\d+)$/.exec(rota);
+  if (importacao)
+    return <TelaImportacao key={rota} id={Number(importacao[1])} aoPerderAcesso={aoPerderAcesso} />;
+  if (rota === "/importar") return <Importar />;
   if (rota === "/nova") return <NovaPartitura />;
   return <Biblioteca acesso={acesso} aoPerderAcesso={aoPerderAcesso} />;
 }

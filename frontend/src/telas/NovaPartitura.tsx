@@ -7,7 +7,7 @@ import { FIGURAS, NOME_FIGURA, pulsoDoCompasso, ticksDaFigura } from "../musica/
 import type { Modo } from "../musica/tipos";
 import { irPara } from "../rota";
 
-const FORMULAS = ["2/4", "3/4", "4/4", "2/2", "3/8", "6/8", "9/8", "12/8"];
+export const FORMULAS = ["2/4", "3/4", "4/4", "2/2", "3/8", "6/8", "9/8", "12/8"];
 
 function nomePulso(pulso: number): string {
   for (const pontos of [0, 1]) {

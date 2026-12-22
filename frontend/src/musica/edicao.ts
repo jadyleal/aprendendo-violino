@@ -45,7 +45,7 @@ export function criarConteudo(n: NovaPartitura): Conteudo {
 }
 
 /** Remove ligaduras cuja próxima nota não tem a mesma altura. */
-function conferirLigaduras(compassos: Compasso[]): Compasso[] {
+export function conferirLigaduras(compassos: Compasso[]): Compasso[] {
   const lista = compassos.flatMap((c) => c.eventos);
   let n = 0;
   return compassos.map((c) => {

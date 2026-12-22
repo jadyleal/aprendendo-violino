@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { ErroApi, apagarPartitura, lerPartitura, salvarPartitura } from "../api";
 import { CampoNumero } from "../componentes/CampoNumero";
 import { CampoTonalidade } from "../componentes/CampoTonalidade";
+import { Conferencia, type Pendente } from "../componentes/Conferencia";
 import { IconeFigura } from "../componentes/IconeFigura";
+import { VerOriginal } from "../componentes/Original";
 import { COR_CORDA, Pauta } from "../componentes/Pauta";
 import { type Acao, acaoDaTecla, explicarAcidente, iniciar, reduzir } from "../editor/estado";
 import { LETRAS, NOME_LETRA, nomeAltura } from "../musica/alturas";
 import {
   CORDAS, type NotaDigitada, candidatos, descreverDigitacao, digitar, mesmaDigitacao,
 } from "../musica/digitacao";
+import type { Aviso } from "../musica/importar";
 import { FIGURAS, NOME_FIGURA, ehQuialtera, nomeDuracao } from "../musica/tempo";
 import type { Conteudo, Evento, Partitura } from "../musica/tipos";
 import { nomeTonalidade } from "../musica/tonalidade";
@@ -48,21 +51,37 @@ export function TelaPartitura({ id, modo, aoPerderAcesso }: Props) {
     );
   if (!partitura) return <p role="status">Abrindo partitura…</p>;
   if (modo === "treinar") return <TelaTreino key={versao} partitura={partitura} />;
-  return <Editor key={versao} inicial={partitura} editando={modo === "editar"} recarregar={carregar}
-    aoSalvar={setPartitura} />;
+  return <Editor key={versao} inicial={conteudoDe(partitura)} editando={modo === "editar"}
+    salva={{ partitura, recarregar: carregar, aoSalvar: setPartitura }} />;
 }
 
 function conteudoDe({ titulo, compositor, andamentos, compassos }: Partitura): Conteudo {
   return { titulo, compositor, andamentos, compassos };
 }
 
-function Editor({ inicial, editando, recarregar, aoSalvar }: {
-  inicial: Partitura; editando: boolean; recarregar: () => void;
+interface Salva {
+  partitura: Partitura;
+  recarregar: () => void;
   /** Mantém a versão salva para as outras telas da mesma partitura. */
   aoSalvar: (p: Partitura) => void;
-}) {
-  const [estado, agir] = useReducer(reduzir, inicial, (p) => iniciar(conteudoDe(p)));
-  const [revisao, setRevisao] = useState(inicial.revisao);
+}
+
+interface EmConferencia {
+  avisos: Aviso[];
+  salvar: (c: Conteudo) => Promise<Partitura>;
+  descartar: () => Promise<unknown>;
+  /** Campo da fórmula de compasso, que remonta a importação. */
+  formula: (alterado: boolean) => ReactNode;
+}
+
+type PropsEditor = { inicial: Conteudo; editando: boolean }
+  & ({ salva: Salva; conferencia?: undefined } | { salva?: undefined; conferencia: EmConferencia });
+
+/** Edita uma partitura salva ou confere uma importação antes de salvar. */
+export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
+  const [estado, agir] = useReducer(reduzir, inicial, iniciar);
+  const [revisao, setRevisao] = useState(salva?.partitura.revisao ?? 0);
+  const [conferidos, setConferidos] = useState<ReadonlySet<Evento[]>>(new Set());
   const [salvando, setSalvando] = useState(false);
   const [falha, setFalha] = useState<{ mensagem: string; conflito: boolean } | null>(null);
   const { conteudo, selecao, noFim } = estado;
@@ -73,17 +92,43 @@ function Editor({ inicial, editando, recarregar, aoSalvar }: {
   const evento = compasso.eventos[selecao.i]!;
   const nota = digitacoes[selecao.c]![selecao.i] ?? null;
   const semSolucao = digitacoes.flat().filter((d) => d && !d.digitacao).length;
-  const base = `/partitura/${inicial.id}`;
+  const base = `/partitura/${salva?.partitura.id}`;
+  const podeSalvar = (alterado || conferencia !== undefined) && !salvando && !semTitulo;
   useConfirmarSaida(alterado);
 
+  // O aviso acompanha os eventos do compasso: corrigir o compasso o resolve, e
+  // inserir ou remover outros compassos não o desloca.
+  const avisos = conferencia?.avisos;
+  const [avisosIniciais] = useState(() => {
+    const porEventos = new Map<Evento[], string[]>();
+    for (const { compasso: c, mensagem } of avisos ?? []) {
+      if (c === null) continue;
+      const { eventos } = inicial.compassos[c]!;
+      porEventos.set(eventos, [...(porEventos.get(eventos) ?? []), mensagem]);
+    }
+    return porEventos;
+  });
+  const pendentes = useMemo(() => conteudo.compassos.flatMap(({ eventos }, c): Pendente[] => {
+    const mensagens = conferidos.has(eventos) ? undefined : avisosIniciais.get(eventos);
+    return mensagens ? [{ c, eventos, mensagens }] : [];
+  }), [conteudo.compassos, conferidos, avisosIniciais]);
+  const duvidas = useMemo(() => new Set(pendentes.map((p) => p.c)), [pendentes]);
+
   const salvar = useCallback(async () => {
-    if (!alterado || salvando || semTitulo) return;
+    if (!podeSalvar) return;
     setSalvando(true);
     setFalha(null);
     try {
-      const p = await salvarPartitura(inicial.id, revisao, conteudo);
+      if (!salva) {
+        const nova = await conferencia.salvar(conteudo);
+        agir({ tipo: "salvo", conteudo });
+        // Espera a tela liberar o aviso de alterações não salvas.
+        setTimeout(() => irPara(`/partitura/${nova.id}`, true));
+        return;
+      }
+      const p = await salvarPartitura(salva.partitura.id, revisao, conteudo);
       setRevisao(p.revisao);
-      aoSalvar(p);
+      salva.aoSalvar(p);
       agir({ tipo: "salvo", conteudo });
     } catch (e) {
       setFalha({
@@ -92,7 +137,7 @@ function Editor({ inicial, editando, recarregar, aoSalvar }: {
     } finally {
       setSalvando(false);
     }
-  }, [alterado, salvando, semTitulo, inicial.id, revisao, conteudo, aoSalvar]);
+  }, [podeSalvar, conferencia, salva, revisao, conteudo]);
 
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
@@ -113,9 +158,10 @@ function Editor({ inicial, editando, recarregar, aoSalvar }: {
   }, [editando, salvar]);
 
   async function apagar() {
-    if (!confirm(`Apagar "${inicial.titulo}" definitivamente?`)) return;
+    if (!confirm(salva ? `Apagar "${inicial.titulo}" definitivamente?`
+      : "Descartar esta importação e os arquivos enviados?")) return;
     try {
-      await apagarPartitura(inicial.id);
+      await (salva ? apagarPartitura(salva.partitura.id) : conferencia.descartar());
       agir({ tipo: "salvo", conteudo });
       // Espera a tela liberar o aviso de alterações não salvas.
       setTimeout(() => irPara("/", true));
@@ -139,8 +185,9 @@ function Editor({ inicial, editando, recarregar, aoSalvar }: {
         <div className="acoes">
           {editando && (
             <>
-              <button type="button" onClick={salvar} disabled={!alterado || salvando || semTitulo}>
-                {salvando ? "Salvando…" : alterado ? "Salvar" : "Salvo"}
+              <button type="button" onClick={salvar} disabled={!podeSalvar}>
+                {salvando ? "Salvando…" : conferencia ? "Salvar na biblioteca"
+                  : alterado ? "Salvar" : "Salvo"}
               </button>
               <button type="button" className="secundario" disabled={!estado.passado.length}
                 onClick={() => agir({ tipo: "desfazer" })}>Desfazer</button>
@@ -148,23 +195,23 @@ function Editor({ inicial, editando, recarregar, aoSalvar }: {
                 onClick={() => agir({ tipo: "refazer" })}>Refazer</button>
             </>
           )}
-          {editando
+          {salva && (editando
             ? <a className="botao secundario" href={`#${base}`}>Fechar edição</a>
             : (
               <>
                 <a className="botao" href={`#${base}/treinar`}>Treinar</a>
                 <a className="botao secundario" href={`#${base}/editar`}>Editar</a>
               </>
-            )}
+            ))}
         </div>
       </div>
 
       {falha && (
         <div className="aviso" role="alert">
           <p>{falha.mensagem}</p>
-          {falha.conflito && (
+          {falha.conflito && salva && (
             <button type="button" onClick={() => {
-              if (confirm("Descartar as alterações desta tela e abrir a versão salva?")) recarregar();
+              if (confirm("Descartar as alterações desta tela e abrir a versão salva?")) salva.recarregar();
             }}>Abrir a versão salva</button>
           )}
         </div>
@@ -176,7 +223,13 @@ function Editor({ inicial, editando, recarregar, aoSalvar }: {
         </p>
       )}
 
-      <Pauta conteudo={conteudo} digitacoes={digitacoes} selecao={selecao}
+      {avisos && (
+        <Conferencia avisos={avisos} pendentes={pendentes} atual={selecao.c}
+          aoIr={(c) => agir({ tipo: "selecionar", posicao: { c, i: 0 } })}
+          aoConferir={(eventos) => setConferidos((x) => new Set(x).add(eventos))} />
+      )}
+
+      <Pauta conteudo={conteudo} digitacoes={digitacoes} selecao={selecao} duvidas={duvidas}
         aoSelecionar={(posicao) => agir({ tipo: "selecionar", posicao })} />
       <Legenda />
 
@@ -220,15 +273,20 @@ function Editor({ inicial, editando, recarregar, aoSalvar }: {
             <input value={conteudo.compositor ?? ""} maxLength={200}
               onChange={(e) => agir({ tipo: "texto", campo: "compositor", valor: e.target.value })} />
           </label>
+          {conferencia?.formula(alterado)}
           <CampoTonalidade quintas={compasso.quintas} modo={compasso.modo}
             aoMudar={(quintas, modo) => agir({ tipo: "tonalidade", quintas, modo })} />
           <CampoNumero rotulo="BPM inicial" valor={conteudo.andamentos[0]!.bpm} min={20} max={300}
             aoMudar={(bpm) => agir({ tipo: "bpm", bpm })} />
           <div className="acoes largo">
-            <button type="button" className="perigo" onClick={apagar}>Apagar partitura</button>
+            <button type="button" className="perigo" onClick={apagar}>
+              {salva ? "Apagar partitura" : "Descartar importação"}
+            </button>
           </div>
         </section>
       )}
+      {salva && salva.partitura.importacao !== null &&
+        <VerOriginal importacao={salva.partitura.importacao} />}
     </>
   );
 }

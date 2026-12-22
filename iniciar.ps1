@@ -21,8 +21,18 @@ if (-not (Test-Path $python)) {
     $base = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'
     if (-not (Test-Path $base)) { $base = 'python' }
     & $base -m venv (Join-Path $backend '.venv'); Assert-Sucesso 'criar o ambiente Python'
-    & $python -m pip install --disable-pip-version-check -q -r (Join-Path $backend 'requirements.txt')
+}
+# A copia marca o que ja foi instalado; uma versao nova pode pedir bibliotecas novas.
+$requisitos = Join-Path $backend 'requirements.txt'
+$instalados = Join-Path $backend '.venv\requisitos-instalados.txt'
+if (-not (Test-Path $instalados) -or (Get-FileHash $requisitos).Hash -ne (Get-FileHash $instalados).Hash) {
+    Write-Host 'Instalando as bibliotecas do backend...'
+    & $python -m pip install --disable-pip-version-check -q -r $requisitos
     Assert-Sucesso 'instalar as dependencias do backend'
+    Copy-Item $requisitos $instalados
+}
+if (-not (Test-Path (Join-Path $PSScriptRoot 'ferramentas\audiveris\Audiveris\Audiveris.exe'))) {
+    Write-Host 'Para importar fotos, abra instalar-reconhecimento.cmd uma vez.'
 }
 
 Push-Location $frontend

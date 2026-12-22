@@ -67,6 +67,8 @@ export interface Partitura extends Conteudo {
   id: number;
   revisao: number;
   origem: "exemplo" | "criada" | "importada";
+  /** Importação que guarda os arquivos originais. */
+  importacao: number | null;
 }
 
 /** Erro com mensagem pronta para mostrar na tela. */

@@ -20,18 +20,24 @@ interface Props {
   aoSelecionar: (posicao: Posicao) => void;
   /** Altura limitada, com rolagem própria que acompanha a seleção. */
   compacta?: boolean;
+  /** Compassos a conferir, marcados na pauta. */
+  duvidas?: ReadonlySet<number>;
 }
+
+const NENHUMA: ReadonlySet<number> = new Set();
 
 const chave = (p: Posicao) => `${p.c}/${p.i}`;
 
-export function Pauta({ conteudo, digitacoes, selecao, aoSelecionar, compacta = false }: Props) {
+export function Pauta({
+  conteudo, digitacoes, selecao, aoSelecionar, compacta = false, duvidas = NENHUMA,
+}: Props) {
   const area = useRef<HTMLDivElement>(null);
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);
   const [pronto, setPronto] = useState(false);
   const [erro, setErro] = useState(false);
   const xml = useMemo(() => gerarMusicXml(conteudo, digitacoes), [conteudo, digitacoes]);
-  const atual = useRef({ digitacoes, selecao });
-  atual.current = { digitacoes, selecao };
+  const atual = useRef({ digitacoes, selecao, duvidas });
+  atual.current = { digitacoes, selecao, duvidas };
 
   useEffect(() => {
     let vivo = true;
@@ -47,6 +53,7 @@ export function Pauta({ conteudo, digitacoes, selecao, aoSelecionar, compacta = 
         onRender: () => {
           if (!vivo || !osmd.current || !area.current) return;
           decorar(osmd.current, atual.current.digitacoes);
+          marcar(area.current, atual.current.duvidas);
           destacar(area.current, atual.current.selecao);
         },
       });
@@ -81,6 +88,10 @@ export function Pauta({ conteudo, digitacoes, selecao, aoSelecionar, compacta = 
   useEffect(() => {
     if (area.current) destacar(area.current, selecao);
   }, [selecao]);
+
+  useEffect(() => {
+    if (area.current) marcar(area.current, duvidas);
+  }, [duvidas]);
 
   function clicar(evento: React.MouseEvent) {
     const alvo = (evento.target as Element).closest<SVGElement>("[data-evento]");
@@ -129,6 +140,11 @@ function decorar(osmd: OpenSheetMusicDisplay, digitacoes: (NotaDigitada | null)[
       grupo.dataset.evento = chave({ c, i });
     });
   });
+}
+
+function marcar(area: HTMLElement, duvidas: ReadonlySet<number>) {
+  for (const grupo of area.querySelectorAll<SVGElement>("[data-evento]"))
+    grupo.classList.toggle("duvida", duvidas.has(Number(grupo.dataset.evento!.split("/")[0])));
 }
 
 function destacar(area: HTMLElement, selecao: Posicao) {

@@ -3,7 +3,7 @@ import { ErroMusical, type Compasso, type Evento, type Figura } from "./tipos";
 export const TICKS_SEMINIMA = 10080;
 const TICKS_SEMIBREVE = 4 * TICKS_SEMINIMA;
 /** Menor figura sem quiáltera (semifusa). Quiálteras completas caem nesta grade. */
-const GRADE = TICKS_SEMIBREVE / 64;
+export const GRADE = TICKS_SEMIBREVE / 64;
 
 export const FIGURAS: Figura[] = [
   "semibreve", "minima", "seminima", "colcheia", "semicolcheia", "fusa", "semifusa",

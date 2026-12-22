@@ -248,3 +248,49 @@ button.nota[aria-pressed="true"] { background: var(--borda); outline: 2px solid 
   .agora { min-height: 0; }
   .pista.horizontal { height: calc(100vh - 9.5rem); min-height: 10rem; }
 }
+
+.arquivo { position: relative; }
+.arquivo input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.arquivo:focus-within { outline: 3px solid var(--mi); outline-offset: 2px; }
+.painel label.botao { display: inline-flex; color: #04101f; }
+.painel label.botao.secundario { color: var(--texto); }
+/* No computador, "Tirar foto" só abriria a mesma janela de arquivos. */
+@media (hover: hover) and (pointer: fine) { .painel label.so-toque { display: none; } }
+.arquivos, .dicas, .conferencia ul { margin: 0; padding-left: 1.5rem; }
+.arquivos li { padding: 0.25rem 0; overflow-wrap: anywhere; }
+.arquivos li > button { margin-left: 0.75rem; }
+.importacoes { margin: 0; padding: 0; list-style: none; }
+.importacoes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.4rem 0; overflow-wrap: anywhere; }
+progress { width: 100%; accent-color: var(--re); }
+
+.original { display: grid; gap: 0.5rem; min-width: 0; }
+.folhas { max-height: 45vh; overflow: auto; border-radius: 0.75rem; background: #fff; }
+.folhas figure { margin: 0; }
+.folhas img { display: block; width: 100%; }
+.folhas.ampliado img { width: 220%; max-width: none; }
+.folhas figcaption { padding: 0.5rem; background: var(--painel); }
+
+.revisao, .conferir { display: grid; gap: 1.25rem; min-width: 0; }
+@media (min-width: 1200px) {
+  main:has(.revisao) { max-width: 100rem; }
+  .revisao { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
+  .revisao > .original { position: sticky; top: 1rem; }
+  .revisao .folhas { max-height: calc(100vh - 6rem); }
+}
+.revisao > :only-child { grid-column: 1 / -1; }
+
+.pendentes { display: grid; gap: 0.5rem; max-height: 19rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.pendentes li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  border-left: 3px solid var(--erro);
+}
+.pendentes li[aria-current] { background: var(--borda); }
+@media (max-width: 600px) {
+  .pendentes li { grid-template-columns: 1fr 1fr; }
+  .pendentes li > span { grid-column: 1 / -1; grid-row: 2; }
+}
+.pauta .duvida .alvo { fill: rgb(255 128 149 / 0.16); stroke: var(--erro); stroke-dasharray: 4 3; }

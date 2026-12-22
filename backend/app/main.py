@@ -1,19 +1,21 @@
 """Aplicação FastAPI: API em /api e, se compilado, o frontend na raiz."""
 
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import acesso, partituras
+from . import acesso, importacoes, partituras
 from .db import conectar, migrar
 from .exemplo import criar_exemplo
+from .reconhecimento import reconhecer
 
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_DADOS = RAIZ / "dados"
@@ -36,6 +38,7 @@ def criar_app(
     frontend: Path = PASTA_FRONTEND,
     ip_lan: str | None = None,
     porta: int = 8000,
+    reconhecedor: Callable[[bytes, Path], list[str]] = reconhecer,
 ) -> FastAPI:
     migrar(banco)
     with conectar(banco) as con:
@@ -45,6 +48,7 @@ def criar_app(
     # docs_url desligado: a página padrão carrega arquivos de um CDN externo.
     app = FastAPI(title="Aprendendo Violino", docs_url=None, redoc_url=None, openapi_url=None)
     limitador = acesso.LimitadorPin()
+    imp = importacoes.Importacoes(banco, reconhecedor)
     nomes = {"localhost", "127.0.0.1"} | ({ip_lan} if ip_lan else set())
 
     @app.middleware("http")
@@ -130,7 +134,57 @@ def criar_app(
 
     @protegidas.delete("/partituras/{score_id}", status_code=204)
     def apagar_partitura(score_id: int, con: Con) -> None:
+        imp.apagar_da_partitura(con, score_id)
         partituras.apagar(con, score_id)
+
+    @protegidas.get("/importacoes")
+    def listar_importacoes(con: Con) -> importacoes.ListaImportacoes:
+        return imp.listar(con)
+
+    @protegidas.post("/importacoes", status_code=201)
+    def criar_importacao(con: Con) -> dict[str, int]:
+        return {"id": imp.criar(con)}
+
+    @protegidas.put("/importacoes/{job_id}/paginas/{idx}", status_code=204)
+    async def enviar_pagina(job_id: int, idx: int, request: Request, nome: str = "") -> None:
+        dados = bytearray()
+        async for parte in request.stream():
+            dados += parte
+            if len(dados) > importacoes.MAX_BYTES:
+                raise HTTPException(413, "O arquivo passa do limite de 40 MB.")
+
+        def gravar() -> None:
+            with conectar(banco) as con:
+                imp.receber(con, job_id, idx, nome, bytes(dados))
+
+        await run_in_threadpool(gravar)
+
+    @protegidas.post("/importacoes/{job_id}/iniciar", status_code=202)
+    def iniciar_importacao(job_id: int, con: Con) -> None:
+        imp.iniciar(con, job_id)
+
+    @protegidas.get("/importacoes/{job_id}")
+    def ler_importacao(job_id: int, con: Con) -> importacoes.Importacao:
+        return imp.ler(con, job_id)
+
+    @protegidas.get("/importacoes/{job_id}/paginas/{idx}/imagem")
+    def ver_imagem(job_id: int, idx: int, con: Con) -> FileResponse:
+        return FileResponse(imp.imagem(con, job_id, idx), media_type="image/jpeg",
+                            headers={"X-Content-Type-Options": "nosniff"})
+
+    @protegidas.post("/importacoes/{job_id}/partitura", status_code=201)
+    def concluir_importacao(
+        job_id: int, conteudo: partituras.Conteudo, con: Con
+    ) -> partituras.Partitura:
+        return imp.concluir(con, job_id, conteudo)
+
+    @protegidas.delete("/importacoes/{job_id}", status_code=204)
+    def apagar_importacao(job_id: int, con: Con) -> None:
+        imp.apagar(con, job_id)
+
+    @app.exception_handler(importacoes.ErroImportacao)
+    async def erro_importacao(request: Request, erro: importacoes.ErroImportacao) -> JSONResponse:
+        return JSONResponse({"detail": str(erro)}, erro.codigo)
 
     @app.exception_handler(partituras.NaoEncontrada)
     async def nao_encontrada(request: Request, erro: Exception) -> JSONResponse:

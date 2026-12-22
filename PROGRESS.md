@@ -2,18 +2,18 @@
 Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa.
 
 **Última atualização:** 21/12/2026
-**Situação:** etapa 3 implementada e testada; aguardando a avaliação do usuário para iniciar a etapa 4 (foto).
+**Situação:** etapa 4 (importação por foto) implementada e testada; aguardando a avaliação do usuário.
 
 ## Etapas
 | Etapa | Situação |
 |---|---|
 | 0. Análise e plano | Concluída e aprovada |
 | 1. Estrutura, SQLite, testes, acesso pela LAN | Concluída; celular confirmado pelo usuário |
-| Teste isolado do Audiveris | Concluído com fotos simuladas; faltam fotos reais |
+| Teste isolado do Audiveris | Concluído; faltam fotos de câmera |
 | 2. Motor musical e editor básico | Concluída |
-| 3. Pista, partitura sincronizada e áudio | Implementada; aguardando avaliação do usuário |
-| 4. Importação fotográfica e OMR | Próxima |
-| 5. Biblioteca completa, histórico e teoria | Pendente |
+| 3. Pista, partitura sincronizada e áudio | Concluída e aprovada |
+| 4. Importação fotográfica e OMR | Implementada; aguardando avaliação do usuário |
+| 5. Biblioteca completa, histórico e teoria | Próxima, depende de aprovação |
 | 6. Refinamento, acessibilidade, backup, instalação | Pendente |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
@@ -49,6 +49,27 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Pista: na horizontal, Mi em cima; na vertical, Sol à esquerda. Preferências de treino em `localStorage`, por aparelho, e não na tabela `setting`.
 - O usuário decidiu fazer a etapa 3 antes da 4.
 
+- Importação: cada foto é tratada e lida em três versões, porque nenhum ajuste vence sempre. `backend/app/reconhecimento.py` cuida da imagem e do Audiveris; `importacoes.py`, da fila (uma importação por vez), que sobrevive a reinícios.
+- `musica/importar.ts` lê o MusicXML, compara as leituras compasso a compasso e escolhe a mais coerente. Todo conserto (barra perdida, figura sobrando, clave falsa, fórmula deduzida) gera aviso.
+- Nada entra na biblioteca antes de o usuário salvar a revisão. O aviso some quando o compasso é corrigido ou marcado como certo.
+- Arquivos em `dados/importacoes/<id>/`, com nomes internos fixos. Apagar a partitura apaga também o original.
+- Audiveris e dados de texto são baixados por `instalar-reconhecimento.cmd`, com hash conferido, sem instalação no Windows.
+
+## Verificado na etapa 4
+- 45 testes do backend, 68 da interface e do motor, e checagem de tipos.
+- As três imagens do usuário, pela aplicação: todas as alturas, durações e pausas corretas (66/66, 100/100 e 117/117), com 0, 2 e 5 compassos marcados para conferir. As 11 ligaduras de O Holy Night também.
+- As mesmas imagens com foto **simulada** (perspectiva, sombra, desfoque, ruído): 66/66, 97/100 e 101/117. Todos os compassos com erro ficaram marcados; em O Holy Night foram marcados 18 de 27.
+- No Chrome, em cópia isolada: envio, espera, revisão, correção, salvar, treinar, celular de 390 px, arquivo inválido, foto sem pauta e MusicXML.
+- Instalador do reconhecimento testado do zero.
+- **Não verificado:** foto tirada com câmera de verdade e envio a partir de um celular real.
+
+## Limitações da importação
+- Só uma melodia: de acordes fica a nota mais aguda; de várias vozes, pautas ou partes, uma só. Tudo é avisado.
+- Repetições, arcadas, dinâmicas, articulações, apojaturas e cifras não são importadas. Ritornelos são avisados, mas a música toca uma vez.
+- O dedo impresso na partitura não é lido; a digitação vem do motor.
+- Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
+- Sem PDF e sem manuscritos. Um erro repetido nas três leituras, em compasso que fecha, passa sem aviso.
+
 ## Verificado na etapa 3
 - 50 testes da interface e do motor, entre eles: 1000 repetições sem deriva, compassos simples e compostos, anacruse, mudança de andamento, prolongamento, pausa e troca de velocidade.
 - No Chrome, música inteira a 150%: notas exatamente na grade do andamento; o texto da nota troca em até 35 ms após o som, sem piorar com o tempo.
@@ -56,7 +77,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - **Não verificado:** som e atraso em um celular real, fones Bluetooth e qualidade do timbre ao ouvido.
 
 ## Limitações do treino
-- Repetições da partitura (ritornelos) não são expandidas porque o modelo ainda não as representa; tratar na etapa 4.
+- Repetições da partitura (ritornelos) não são expandidas porque o modelo ainda não as representa.
 - Se o navegador informar mal a latência, a pista pode adiantar em fones Bluetooth. Se acontecer, criar um ajuste manual.
 
 ## Verificado na etapa 2
@@ -65,7 +86,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Corrigido um erro da etapa 1: pedidos simultâneos podiam falhar porque o SQLite prendia a conexão a uma thread.
 
 ## Limitações do editor
-- A fórmula de compasso só é escolhida ao criar. Sem anacruse, repetições, acordes ou outras claves.
+- A fórmula de compasso só é escolhida ao criar ou na revisão da importação. Sem criar anacruse, repetições, acordes ou outras claves.
 - Quiálteras: só tercinas de figuras iguais. Mudanças de andamento no meio da música são preservadas, mas não editáveis.
 - Revisões antigas ficam guardadas, mas ainda não há tela para restaurá-las.
 - No celular, a pauta sai da tela ao usar as ferramentas mais abaixo; rever na etapa 6.
@@ -86,5 +107,5 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Seu Python fica em `%LOCALAPPDATA%\Programs\Python\Python314`.
 
 ## Próximos passos
-1. Usuário: avaliar o treino, inclusive no celular; colocar de 3 a 5 fotos reais de partituras em `fotos/`.
-2. Etapa 4: envio da foto, tratamento da imagem, Audiveris em segundo plano, leitura do MusicXML (também importado direto), avisos e revisão ao lado do original.
+1. Usuário: importar as três imagens e, se possível, uma foto de papel tirada com o celular.
+2. Etapa 5: favoritos, histórico, retomada e teoria, após aprovação.

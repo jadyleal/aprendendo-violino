@@ -1,7 +1,7 @@
 # Aprendendo Violino
 Aplicação pessoal para aprender violino, inspirada em jogos musicais. Roda no computador e pode ser aberta no celular pela mesma rede.
 
-**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição) editor para criar e corrigir músicas e treino com pista, som e metrônomo. Ainda não há importação por foto. O andamento está em [PROGRESS.md](PROGRESS.md).
+**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição), importação por foto ou MusicXML, editor para criar e corrigir músicas e treino com pista, som e metrônomo. O andamento está em [PROGRESS.md](PROGRESS.md).
 
 ## Requisitos
 Windows, [Node.js](https://nodejs.org) 26 e [Python](https://www.python.org) 3.14.
@@ -21,6 +21,16 @@ Se o endereço do computador mudar, reinicie a aplicação. Se ela escolher a re
 
 A conexão é HTTP, sem criptografia: use apenas em redes de confiança e não exponha à internet.
 
+## Importar uma foto
+Na primeira vez, dê dois cliques em `instalar-reconhecimento.cmd` (baixa cerca de 125 MB; não instala nada no Windows).
+
+1. Na biblioteca, clique em **Importar foto** e escolha a imagem. No celular, dá para fotografar na hora. Várias páginas formam uma música só, na ordem escolhida.
+2. Espere a leitura, que costuma levar menos de um minuto por página.
+3. Compare com o original ao lado. Os compassos duvidosos aparecem marcados: corrija ou clique em **Está certo**.
+4. Clique em **Salvar na biblioteca**.
+
+Funciona melhor com partituras impressas de uma melodia só, fotografadas de frente, em foco e sem sombras. A leitura pode errar mesmo onde não há aviso. Não lê manuscritos nem PDF. Arquivos MusicXML (`.musicxml`, `.xml`, `.mxl`) entram pelo mesmo botão e não precisam do reconhecimento.
+
 ## Treinar
 Abra uma música e clique em **Treinar**. A nota deve ser tocada quando o começo dela chega à linha branca.
 - **Contínuo:** a música corre no andamento escolhido, de 25% a 150%. Espaço toca e pausa, ← e → mudam de compasso e Home recomeça.
@@ -33,7 +43,7 @@ O som é sintetizado, não uma gravação de violino. O aplicativo não ouve nem
 Abra uma música e clique em **Editar**, ou crie uma em **Nova partitura**. Escolha a duração, escreva as notas pelos botões ou pelo teclado (A a G) e salve. Os atalhos estão na própria tela. O que sobra do compasso vira pausa. Se a música tiver sido salva em outro aparelho, a aplicação avisa em vez de sobrescrever.
 
 ## Dados
-Tudo fica em `dados\violino.db`. Para uma cópia de segurança, encerre a aplicação e copie a pasta `dados`.
+As músicas ficam em `dados\violino.db` e os originais importados em `dados\importacoes`. Para uma cópia de segurança, encerre a aplicação e copie a pasta `dados`.
 
 ## Desenvolvimento
 - Testes: `powershell -ExecutionPolicy Bypass -File .\testar.ps1`
