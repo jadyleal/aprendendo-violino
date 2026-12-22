@@ -134,6 +134,8 @@ class Partitura(Conteudo):
     origem: Origem
     #: Importação com os arquivos originais, se houver.
     importacao: int | None = None
+    #: Tom escolhido para tocar, em quintas. O conteúdo está sempre no tom original.
+    tom: int | None = None
 
 
 class ResumoPartitura(BaseModel):
@@ -148,6 +150,7 @@ class ResumoPartitura(BaseModel):
     formula_compasso: str | None
     tonalidade_quintas: int | None
     tonalidade_modo: Modo | None
+    tom: int | None
     segundos_treinados: int
     ultimo_treino: str | None
     #: Compasso (a partir de 0) em que o último treino parou.
@@ -166,7 +169,7 @@ def listar(con: sqlite3.Connection) -> list[ResumoPartitura]:
     linhas = con.execute(
         """
         SELECT s.id, s.title AS titulo, s.composer AS compositor, s.origin AS origem,
-               s.favorite AS favorita,
+               s.favorite AS favorita, s.play_fifths AS tom,
                (SELECT count(*) FROM measure WHERE score_id = s.id) AS compassos,
                (SELECT count(*) FROM event e JOIN measure m ON m.id = e.measure_id
                  WHERE m.score_id = s.id AND e.kind = 'nota' AND e.tie_stop = 0) AS notas,
@@ -213,7 +216,7 @@ def ler(con: sqlite3.Connection, score_id: int) -> Partitura:
         id=s["id"], revisao=s["revision"], origem=s["origin"], titulo=s["title"],
         importacao=next((j["id"] for j in con.execute(
             "SELECT id FROM import_job WHERE score_id = ?", (score_id,))), None),
-        compositor=s["composer"],
+        compositor=s["composer"], tom=s["play_fifths"],
         andamentos=[
             Andamento(tick=a["tick"], bpm=a["bpm"], pulso=a["beat_ticks"])
             for a in con.execute(
@@ -277,7 +280,8 @@ def alterar(con: sqlite3.Connection, score_id: int, nova: Alteracao) -> Partitur
         raise ConflitoRevisao
     con.execute(
         "INSERT INTO score_revision (score_id, revision, content) VALUES (?, ?, ?)",
-        (score_id, atual.revisao, atual.model_dump_json(exclude={"id", "revisao", "origem", "importacao"})),
+        (score_id, atual.revisao, atual.model_dump_json(
+            exclude={"id", "revisao", "origem", "importacao", "tom"})),
     )
     con.execute("DELETE FROM score_revision WHERE score_id = ? AND revision <= ?",
                 (score_id, atual.revisao - MAX_REVISOES))
@@ -295,6 +299,12 @@ def alterar(con: sqlite3.Connection, score_id: int, nova: Alteracao) -> Partitur
 def favoritar(con: sqlite3.Connection, score_id: int, favorita: bool) -> None:
     if con.execute("UPDATE score SET favorite = ? WHERE id = ?",
                    (favorita, score_id)).rowcount == 0:
+        raise NaoEncontrada
+
+
+def escolher_tom(con: sqlite3.Connection, score_id: int, quintas: int | None) -> None:
+    if con.execute("UPDATE score SET play_fifths = ? WHERE id = ?",
+                   (quintas, score_id)).rowcount == 0:
         raise NaoEncontrada
 
 

@@ -31,15 +31,21 @@ export function useTreino(execucao: Execucao, p: Preferencias, loop: Trecho | nu
   const deslize = useRef(0);
   const passo = p.modo === "passo";
 
+  // Estável de propósito: se mudasse com a execução, trocar de tom pausaria a música.
+  const eventos = useRef(execucao.eventos);
+  eventos.current = execucao.eventos;
   const sincronizar = useCallback(() => {
     const { tempo } = transporte.current.posicao();
-    setEvento(Math.max(0, indiceEm(execucao.eventos, tempo)));
+    setEvento(Math.max(0, indiceEm(eventos.current, tempo)));
     setTocando(transporte.current.tocando);
-  }, [execucao]);
+  }, []);
 
   useEffect(() => {
     saida.current.som?.configurar(p);
   }, [p]);
+  useEffect(() => {
+    transporte.current.definirExecucao(execucao);
+  }, [execucao]);
   useEffect(() => {
     transporte.current.definirVelocidade(p.velocidade / 100);
   }, [p.velocidade]);

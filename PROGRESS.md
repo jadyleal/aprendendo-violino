@@ -1,8 +1,8 @@
 # Progresso
 Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa.
 
-**Última atualização:** 21/12/2026
-**Situação:** etapa 5 (biblioteca, histórico e teoria) implementada e testada; aguardando a avaliação do usuário.
+**Última atualização:** 22/12/2026
+**Situação:** etapa 5 e mudança de tom (pedida pelo usuário) implementadas e testadas; aguardando a avaliação do usuário.
 
 ## Etapas
 | Etapa | Situação |
@@ -14,6 +14,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | 3. Pista, partitura sincronizada e áudio | Concluída e aprovada |
 | 4. Importação fotográfica e OMR | Concluída e aprovada |
 | 5. Biblioteca completa, histórico e teoria | Implementada; aguardando avaliação do usuário |
+| Mudança de tom (pedido em 22/12/2026) | Implementada; aguardando avaliação do usuário |
 | 6. Refinamento, acessibilidade, backup, instalação | Próxima, depende de aprovação |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
@@ -60,6 +61,14 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - O histórico sobrevive à partitura apagada, com o título copiado. Registra prática, nunca acertos ao tocar.
 - Teoria: explicações do trecho e respostas dos exercícios são calculadas pelo motor (`musica/teoria.ts`, `musica/exercicios.ts`), não escritas à mão. O placar dos exercícios vale só para a visita.
 - Escalas geradas entram na biblioteca como partituras comuns; pedir a mesma de novo abre a que já existe.
+
+- Mudança de tom: calculada na interface (`musica/transposicao.ts`) a partir da original; o banco guarda só a escolha. Regras em MUSIC_ENGINE.md.
+- Tonalidade provável: só é sugerida quando 10% ou mais da duração está fora da escala escrita. Primeiro a escala precisa comportar as notas; o perfil de Krumhansl-Kessler decide entre as restantes. É estimativa, e o usuário confirma.
+
+## Verificado na mudança de tom
+- 60 testes do backend, 153 da interface e do motor, e checagem de tipos. Inclui as 30 escalas em todos os tons: intervalos, grafia e digitação.
+- No Chrome, em cópia isolada com banco da etapa 5: migração, correção de Jingle Bells para Lá maior, escolha do tom, troca durante o treino sem parar, volta ao original e tela de 390 px. Testes das etapas 2 a 5 repetidos.
+- **Não verificado:** celular real e o som ao ouvido.
 
 ## Verificado na etapa 5
 - 59 testes do backend, 116 da interface e do motor, e checagem de tipos. Inclui as 30 escalas: intervalos, extensão e digitação.
@@ -118,5 +127,5 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Seu Python fica em `%LOCALAPPDATA%\Programs\Python\Python314`.
 
 ## Próximos passos
-1. Usuário: experimentar histórico, retomada, teoria e exercícios; se possível, importar uma foto de papel tirada com o celular.
+1. Usuário: experimentar a mudança de tom, histórico, retomada, teoria e exercícios; se possível, importar uma foto de papel tirada com o celular.
 2. Etapa 6: acabamento, acessibilidade, backup e instalação, após aprovação.

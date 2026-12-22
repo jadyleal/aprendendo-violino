@@ -101,3 +101,19 @@ def test_celular_ve_o_mesmo_historico_com_pin(api, banco):
     assert gravar(celular, B) == 401
     celular.post("/api/acesso", json={"pin": api.get("/api/acesso").json()["pin"]})
     assert celular.get("/api/sessoes").json() == api.get("/api/sessoes").json()
+
+
+def test_tom_persiste_sem_mudar_a_partitura(api, banco):
+    antes = api.get("/api/partituras/1").json()
+    assert antes["tom"] is None
+    assert api.put("/api/partituras/1/tom", json={"quintas": -3}).status_code == 204
+    api = abrir(banco)
+    assert api.get("/api/partituras/1").json() == {**antes, "tom": -3}
+    assert api.get("/api/partituras").json()[0]["tom"] == -3
+    # Editar mantém o tom escolhido.
+    novo = {k: antes[k] for k in ("titulo", "compositor", "andamentos", "compassos", "revisao")}
+    assert api.put("/api/partituras/1", json=novo).json()["tom"] == -3
+    assert api.put("/api/partituras/1/tom", json={"quintas": None}).status_code == 204
+    assert api.get("/api/partituras/1").json()["tom"] is None
+    assert api.put("/api/partituras/1/tom", json={"quintas": 8}).status_code == 422
+    assert api.put("/api/partituras/99/tom", json={"quintas": 1}).status_code == 404

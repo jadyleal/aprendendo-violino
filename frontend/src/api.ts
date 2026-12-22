@@ -18,6 +18,8 @@ export interface ResumoPartitura {
   formula_compasso: string | null;
   tonalidade_quintas: number | null;
   tonalidade_modo: "maior" | "menor" | null;
+  /** Tom escolhido para tocar, em quintas; nulo é o original. */
+  tom: number | null;
   segundos_treinados: number;
   ultimo_treino: string | null;
   /** Compasso, a partir de 0, em que o último treino parou. */
@@ -88,6 +90,9 @@ const comCorpo = (method: string, corpo: unknown): RequestInit => ({
 
 export const favoritar = (id: number, favorita: boolean) =>
   pedir<null>(`/partituras/${id}/favorita`, comCorpo("PUT", { favorita }));
+
+export const escolherTom = (id: number, quintas: number | null) =>
+  pedir<null>(`/partituras/${id}/tom`, comCorpo("PUT", { quintas }));
 
 export const listarSessoes = () => pedir<Historico>("/sessoes");
 

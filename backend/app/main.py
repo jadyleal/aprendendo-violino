@@ -26,6 +26,10 @@ class PedidoPin(BaseModel):
     pin: str = Field(max_length=20)
 
 
+class PedidoTom(BaseModel):
+    quintas: int | None = Field(ge=-7, le=7)
+
+
 class PedidoFavorita(BaseModel):
     favorita: bool
 
@@ -144,6 +148,10 @@ def criar_app(
     @protegidas.put("/partituras/{score_id}/favorita", status_code=204)
     def favoritar_partitura(score_id: int, pedido: PedidoFavorita, con: Con) -> None:
         partituras.favoritar(con, score_id, pedido.favorita)
+
+    @protegidas.put("/partituras/{score_id}/tom", status_code=204)
+    def escolher_tom(score_id: int, pedido: PedidoTom, con: Con) -> None:
+        partituras.escolher_tom(con, score_id, pedido.quintas)
 
     @protegidas.get("/partituras/{score_id}/retomada")
     def ver_retomada(score_id: int, con: Con) -> treinos.Retomada:

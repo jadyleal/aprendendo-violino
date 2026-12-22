@@ -75,6 +75,11 @@ export class Transporte {
     });
   }
 
+  /** Mesma música em outro tom: os tempos são iguais e a posição se mantém. */
+  definirExecucao(execucao: Execucao) {
+    this.refazer(() => { this.execucao = execucao; });
+  }
+
   definirVelocidade(v: number) {
     this.refazer(() => { this.velocidade = v; });
   }

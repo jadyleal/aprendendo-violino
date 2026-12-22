@@ -69,6 +69,8 @@ export interface Partitura extends Conteudo {
   origem: "exemplo" | "criada" | "importada";
   /** Importação que guarda os arquivos originais. */
   importacao: number | null;
+  /** Tom escolhido para tocar, em quintas; nulo é o original, em que o conteúdo sempre está. */
+  tom: number | null;
 }
 
 /** Erro com mensagem pronta para mostrar na tela. */

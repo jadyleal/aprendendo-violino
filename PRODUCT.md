@@ -11,6 +11,7 @@ Aplicação pessoal de aprendizado de violino inspirada em jogos musicais. Compu
 - Importar também arquivos MusicXML. PDF fica para depois.
 - Acesso pela rede local protegido por PIN, sem contas.
 - Primeira posição como padrão e única ativa na primeira versão; outras posições aparecem como indisponíveis até terem regras validadas.
+- Escolha do tom em que cada música é tocada, sem alterar a partitura original.
 - Biblioteca, favoritos, retomada e histórico de prática.
 - Teoria musical dedicada e explicações contextuais: notas, escalas, compassos, tonalidades, ritmos e leitura.
 ## Futuro

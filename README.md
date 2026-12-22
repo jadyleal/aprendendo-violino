@@ -41,6 +41,11 @@ O som é sintetizado, não uma gravação de violino. O aplicativo não ouve nem
 
 Ao voltar, a música continua do compasso em que você parou, mesmo em outro aparelho. **Progresso** mostra o tempo treinado por dia e por música.
 
+## Mudar o tom
+Na página da música ou no treino, escolha em **Tocar no tom**. Notas, dedos, cordas e som mudam juntos, e a escolha fica guardada para aquela música. A partitura original não muda: para voltar, escolha a opção marcada como **(original)**. A edição é sempre no tom original.
+
+Se aparecer o aviso de que as notas parecem estar em outra tonalidade, confira e corrija antes: o tom pedido é calculado a partir dela.
+
 ## Teoria
 **Teoria** explica notas, cordas e dedos, ritmo, compassos, tonalidade e escalas, com exercícios. Em Escalas, escolha a tonalidade e clique em **Salvar e treinar**. Dentro de uma música, abra **Entender este trecho** para a explicação da nota selecionada.
 

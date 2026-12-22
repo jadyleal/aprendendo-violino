@@ -170,7 +170,7 @@ function Cartao({ partitura: p, aoFavoritar }: {
 }) {
   const detalhes = [
     p.tonalidade_quintas !== null && p.tonalidade_modo !== null &&
-      nomeTonalidade(p.tonalidade_quintas, p.tonalidade_modo),
+      nomeTonalidade(p.tom ?? p.tonalidade_quintas, p.tonalidade_modo),
     p.formula_compasso,
     p.bpm !== null && `${p.bpm} BPM`,
     `${p.compassos} ${p.compassos === 1 ? "compasso" : "compassos"}`,

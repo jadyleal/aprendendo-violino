@@ -355,3 +355,9 @@ h3 { margin: 0; font-size: 1rem; }
 .entender dl { display: grid; gap: 0.75rem; }
 .entender dt { font-weight: 700; }
 .entender dd { color: var(--texto-suave); }
+
+.tom { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1.5rem; }
+.tom label { display: grid; gap: 0.25rem; flex: 0 1 20rem; min-width: 0; color: var(--texto-suave); }
+.tom select { width: 100%; padding: 0 0.75rem; border: 1px solid var(--texto-suave); background: var(--fundo); color: var(--texto); }
+.sugestao { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding-left: 0.75rem; border-left: 3px solid var(--mi); }
+.sugestao p { flex: 1 1 18rem; }

@@ -3,6 +3,7 @@ import { digitar } from "../musica/digitacao";
 import { SILENCIO, alternarLigadura, colocar, criarConteudo } from "../musica/edicao";
 import { type NivelPulso, criarExecucao, criarMapa, indiceEm } from "../musica/execucao";
 import type { Altura, Conteudo } from "../musica/tipos";
+import { transpor } from "../musica/transposicao";
 import { lerPreferencias } from "./preferencias";
 import { type Saida, Transporte } from "./transporte";
 
@@ -158,6 +159,18 @@ describe("transporte", () => {
     expect(proxima.midi).toBe(69);
     // Faltava 0,5 s de música: 1 s real na metade da velocidade.
     expect(proxima.inicio).toBeCloseTo(101.58 + 0.08 + 1, 6);
+  });
+  test("mudar o tom tocando mantém a posição e troca só a altura", () => {
+    const { s, t } = iniciar();
+    correr(t, s, 1.58);
+    const antes = t.posicao().tempo;
+    t.definirExecucao(executar(transpor(seminimas(), 2)));
+    expect(t.tocando).toBe(true);
+    expect(t.posicao().tempo).toBeCloseTo(antes, 6);
+    correr(t, s, 1.2);
+    // Lá e Si, um tom acima.
+    expect(s.notas.slice(-2).map((n) => n.midi)).toEqual([73, 71]);
+    expect(s.notas.at(-1)!.inicio).toBeCloseTo(101.58 + 0.08 + 0.5, 6);
   });
   test("pausar cancela o agendado e retoma no mesmo ponto", () => {
     const { s, t } = iniciar();

@@ -1,6 +1,7 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useState } from "react";
-import { ErroApi, apagarPartitura, lerPartitura, salvarPartitura } from "../api";
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { ErroApi, apagarPartitura, escolherTom, lerPartitura, salvarPartitura } from "../api";
 import { CampoNumero } from "../componentes/CampoNumero";
+import { CampoTom } from "../componentes/CampoTom";
 import { CampoTonalidade } from "../componentes/CampoTonalidade";
 import { Conferencia, type Pendente } from "../componentes/Conferencia";
 import { IconeFigura } from "../componentes/IconeFigura";
@@ -11,11 +12,13 @@ import { LETRAS, NOME_LETRA, nomeAltura } from "../musica/alturas";
 import {
   CORDAS, type NotaDigitada, candidatos, descreverDigitacao, digitar, mesmaDigitacao,
 } from "../musica/digitacao";
+import { definirTonalidade } from "../musica/edicao";
 import type { Aviso } from "../musica/importar";
 import { explicar } from "../musica/teoria";
 import { FIGURAS, NOME_FIGURA, ehQuialtera, nomeDuracao } from "../musica/tempo";
-import type { Conteudo, Evento, Partitura } from "../musica/tipos";
+import type { Conteudo, Evento, Modo, Partitura } from "../musica/tipos";
 import { nomeTonalidade } from "../musica/tonalidade";
+import { transpor } from "../musica/transposicao";
 import { irPara, useConfirmarSaida } from "../rota";
 import { TelaTreino } from "./TelaTreino";
 
@@ -41,6 +44,10 @@ export function TelaPartitura({ id, modo, aoPerderAcesso }: Props) {
     });
   }, [id, aoPerderAcesso]);
   useEffect(carregar, [carregar]);
+  const [erroTom, setErroTom] = useState<string | null>(null);
+  /** Uma gravação por vez, para valer sempre a última escolha. */
+  const fila = useRef<Promise<unknown>>(Promise.resolve());
+  const noTom = useMemo(() => partitura && transpor(partitura, partitura.tom), [partitura]);
 
   if (erro)
     return (
@@ -50,10 +57,31 @@ export function TelaPartitura({ id, modo, aoPerderAcesso }: Props) {
         <a href="#/">Voltar à biblioteca</a>
       </div>
     );
-  if (!partitura) return <p role="status">Abrindo partitura…</p>;
-  if (modo === "treinar") return <TelaTreino key={versao} partitura={partitura} />;
-  return <Editor key={versao} inicial={conteudoDe(partitura)} editando={modo === "editar"}
-    salva={{ partitura, recarregar: carregar, aoSalvar: setPartitura }} />;
+  if (!partitura || !noTom) return <p role="status">Abrindo partitura…</p>;
+  const mudarTom = (tom: number | null) => {
+    setErroTom(null);
+    setPartitura({ ...partitura, tom });
+    fila.current = fila.current.then(() => escolherTom(id, tom)).catch((e: Error) =>
+      setErroTom(`O tom vale só até você sair desta tela: ${e.message}`));
+  };
+  const corrigirTonalidade = (quintas: number, m: Modo) => {
+    setErroTom(null);
+    const corrigida = definirTonalidade(conteudoDe(partitura), quintas, m);
+    fila.current = fila.current.then(() => salvarPartitura(id, partitura.revisao, corrigida))
+      .then((p) => {
+        setPartitura(p);
+        setVersao((v) => v + 1);
+      }, (e: Error) => setErroTom(e.message));
+  };
+  const tom = <CampoTom original={partitura} erro={erroTom} aoMudar={mudarTom}
+    aoCorrigir={corrigirTonalidade} />;
+  if (modo === "treinar") return <TelaTreino key={versao} partitura={noTom} tom={tom} />;
+  // A edição é sempre no tom original, que é o que fica gravado.
+  const editando = modo === "editar";
+  const transposta = !editando && noTom !== partitura;
+  return <Editor key={`${versao}/${transposta ? partitura.tom : ""}`} editando={editando}
+    inicial={conteudoDe(editando ? partitura : noTom)}
+    salva={{ partitura, recarregar: carregar, aoSalvar: setPartitura, tom }} />;
 }
 
 function conteudoDe({ titulo, compositor, andamentos, compassos }: Partitura): Conteudo {
@@ -65,6 +93,7 @@ interface Salva {
   recarregar: () => void;
   /** Mantém a versão salva para as outras telas da mesma partitura. */
   aoSalvar: (p: Partitura) => void;
+  tom: ReactNode;
 }
 
 interface EmConferencia {
@@ -224,6 +253,12 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
         </p>
       )}
 
+      {salva && !editando && salva.tom}
+      {salva && editando && salva.partitura.tom !== null && (
+        <p className="suave">
+          Você está editando no tom original. O tom escolhido para tocar volta quando fechar a edição.
+        </p>
+      )}
       {avisos && (
         <Conferencia avisos={avisos} pendentes={pendentes} atual={selecao.c}
           aoIr={(c) => agir({ tipo: "selecionar", posicao: { c, i: 0 } })}

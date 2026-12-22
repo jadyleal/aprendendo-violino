@@ -25,7 +25,11 @@ function useMidia(consulta: string): boolean {
   return vale;
 }
 
-export function TelaTreino({ partitura }: { partitura: Partitura }) {
+export function TelaTreino({ partitura, tom }: {
+  partitura: Partitura;
+  /** Campo para escolher o tom. */
+  tom: ReactNode;
+}) {
   const [p, mudar] = usePreferencias();
   const digitacoes = useMemo(() => digitar(partitura.compassos), [partitura]);
   const execucao = useMemo(() => criarExecucao(partitura, digitacoes), [partitura, digitacoes]);
@@ -86,6 +90,7 @@ export function TelaTreino({ partitura }: { partitura: Partitura }) {
     [passo, passar, pularCompasso]);
   const principal = useCallback(() => void (passo ? passar(1) : alternar()), [passo, passar, alternar]);
   const recomecar = useCallback(() => {
+    mexeu.current = true;
     setRetomado(null);
     irPara(loop?.inicio ?? 0);
   }, [irPara, loop]);
@@ -178,6 +183,10 @@ export function TelaTreino({ partitura }: { partitura: Partitura }) {
             ))}
           </div>
           {passo && <p className="suave">Toque a nota no violino e avance quando quiser. O aplicativo não ouve você.</p>}
+        </fieldset>
+        <fieldset>
+          <legend>Tom</legend>
+          {tom}
         </fieldset>
         <fieldset>
           <legend>Velocidade</legend>

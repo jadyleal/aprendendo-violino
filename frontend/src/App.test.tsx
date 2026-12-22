@@ -7,7 +7,7 @@ const PARTITURA = {
   id: 1, titulo: "Primeiros Passos", compositor: null, origem: "exemplo", favorita: false,
   compassos: 8, notas: 26, bpm: 72, formula_compasso: "4/4",
   tonalidade_quintas: 2, tonalidade_modo: "maior",
-  segundos_treinados: 0, ultimo_treino: null, retomar_compasso: null,
+  tom: null, segundos_treinados: 0, ultimo_treino: null, retomar_compasso: null,
 };
 const LOCAL = { liberado: true, endereco_celular: "http://192.168.0.10:8000", pin: "012345" };
 const REMOTO = { liberado: true, endereco_celular: null, pin: null };
