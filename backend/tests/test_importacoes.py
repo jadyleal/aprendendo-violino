@@ -1,15 +1,20 @@
 import io
+import json
 import threading
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 
+import cv2
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
 from app.main import criar_app
 from app.reconhecimento import (
-    ErroReconhecimento, abrir_imagem, espaco_da_pauta, extrair_musicxml, preparar,
+    LINHA_PERDIDA, POR_LINHAS, ErroReconhecimento, _guardar_linhas, abrir_imagem, espaco_da_pauta,
+    extrair_musicxml, juntar_linhas, localizar_pautas, preparar, separar_linhas,
 )
 
 XML = '<?xml version="1.0"?><score-partwise><part id="P1"><measure><note/></measure></part></score-partwise>'
@@ -81,7 +86,8 @@ def test_foto_vira_partitura_e_guarda_o_original(ambiente):
     foto = em_bytes(pauta())
     job = ambiente.enviar(foto)
     r = ambiente.esperar(job, "pronta")
-    assert r["paginas"] == [{"nome": "foto0.jpg", "tipo": "imagem", "erro": None, "leituras": [XML]}]
+    assert r["paginas"] == [{"nome": "foto0.jpg", "tipo": "imagem", "erro": None, "leituras": [XML],
+                             "linhas": 0, "desatualizada": False}]
     api = ambiente.api
     assert (ambiente.banco.parent / "importacoes" / str(job) / "pagina_0" / "original").read_bytes() == foto
     assert api.get(f"/api/importacoes/{job}/paginas/0/imagem").headers["content-type"] == "image/jpeg"
@@ -103,6 +109,64 @@ def test_falha_mostra_o_motivo_e_pode_tentar_de_novo(ambiente):
     ambiente.resposta = [XML]
     assert ambiente.api.post(f"/api/importacoes/{job}/iniciar").status_code == 202
     ambiente.esperar(job, "pronta")
+
+
+def test_foto_lida_pelo_leitor_antigo_pode_ser_lida_de_novo(ambiente):
+    job = ambiente.enviar(em_bytes(pauta()))
+    ambiente.esperar(job, "pronta")
+    pasta = ambiente.banco.parent / "importacoes" / str(job) / "pagina_0"
+    (pasta / "leituras.json").write_text(json.dumps([XML]), encoding="utf-8")
+    pagina = ambiente.esperar(job, "pronta")["paginas"][0]
+    assert (pagina["leituras"], pagina["desatualizada"]) == ([XML], True)
+    assert ambiente.api.post(f"/api/importacoes/{job}/iniciar").status_code == 202
+    assert ambiente.esperar(job, "pronta")["paginas"][0]["desatualizada"] is False
+
+
+def test_recorte_de_cada_linha(ambiente):
+    job = ambiente.enviar(em_bytes(pauta()))
+    ambiente.esperar(job, "pronta")
+    pasta = ambiente.banco.parent / "importacoes" / str(job) / "pagina_0"
+    _guardar_linhas(pasta, [np.full((9, 9), 255, np.uint8)] * 3)
+    _guardar_linhas(pasta, [np.full((9, 9), 255, np.uint8)] * 2)
+    assert ambiente.esperar(job, "pronta")["paginas"][0]["linhas"] == 2
+    url = f"/api/importacoes/{job}/paginas/0/linhas"
+    assert ambiente.api.get(f"{url}/1").headers["content-type"] == "image/png"
+    assert ambiente.api.get(f"{url}/2").status_code == 404
+
+
+def desenhar_pautas(topos, espaco=20, largura=1600):
+    img = np.full((topos[-1] + 12 * espaco, largura), 255, np.uint8)
+    for topo in topos:
+        for k in range(5):
+            cv2.line(img, (100, topo + k * espaco), (largura - 100, topo + k * espaco), 0, 2)
+    return img
+
+
+def test_localiza_so_o_que_tem_cinco_linhas():
+    img = desenhar_pautas([300, 700, 1100])
+    cv2.putText(img, "Jingle Bells", (500, 120), cv2.FONT_HERSHEY_TRIPLEX, 3, 0, 5)
+    cv2.line(img, (200, 560), (1300, 560), 0, 3)  # uma linha solta não é pauta
+    pautas = localizar_pautas(img, 20)
+    assert [round(y / 100) for _, y, _, _ in pautas] == [3, 7, 11]
+    tiras = separar_linhas(img, 20)
+    assert len(tiras) == 3
+    # A clave encosta no começo da pauta: ele tem de estar inteiro no recorte.
+    assert all(x <= 100 for x, _, _, _ in pautas)
+
+
+def test_pautas_ligadas_como_no_piano_nao_sao_separadas():
+    img = desenhar_pautas([300, 500])
+    cv2.line(img, (100, 300), (100, 580), 0, 3)
+    assert len(localizar_pautas(img, 20)) == 2
+    assert separar_linhas(img, 20) == []
+
+
+def test_linhas_viram_uma_parte_e_a_perdida_fica_marcada():
+    raiz = ET.fromstring(juntar_linhas([XML, None, XML]))
+    medidas = raiz.findall("part/measure")
+    assert raiz.get(POR_LINHAS) == "yes"
+    assert [m.get(LINHA_PERDIDA) for m in medidas] == [None, "yes", None]
+    assert all(m[0].tag == "print" and m[0].get("new-system") == "yes" for m in medidas)
 
 
 def test_erro_inesperado_nao_derruba_a_fila(ambiente):

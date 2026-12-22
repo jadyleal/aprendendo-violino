@@ -30,7 +30,7 @@ Na primeira vez, dê dois cliques em `instalar-reconhecimento.cmd` (baixa cerca 
 
 1. Na biblioteca, clique em **Importar foto** e escolha a imagem. No celular, dá para fotografar na hora. Várias páginas formam uma música só, na ordem escolhida.
 2. Espere a leitura, que costuma levar menos de um minuto por página.
-3. Compare com o original ao lado. Os compassos duvidosos aparecem marcados: corrija ou clique em **Está certo**.
+3. Compare com o original ao lado. Os compassos duvidosos aparecem marcados. Ao escolher um, a linha dele na foto aparece ampliada acima da pauta: corrija ou clique em **Está certo**.
 4. Clique em **Salvar na biblioteca**.
 
 Funciona melhor com partituras impressas de uma melodia só, fotografadas de frente, em foco e sem sombras. A leitura pode errar mesmo onde não há aviso. Não lê manuscritos nem PDF. Arquivos MusicXML (`.musicxml`, `.xml`, `.mxl`) entram pelo mesmo botão e não precisam do reconhecimento.

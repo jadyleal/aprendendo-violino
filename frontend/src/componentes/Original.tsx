@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { type Importacao, lerImportacao, urlDaPagina } from "../api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type Importacao, lerImportacao, urlDaLinha, urlDaPagina } from "../api";
+import type { Lugar } from "../musica/importar";
 
 type Paginas = Importacao["paginas"];
 
@@ -25,6 +26,25 @@ export function Original({ importacao, paginas }: { importacao: number; paginas:
         ))}
       </div>
     </section>
+  );
+}
+
+/** A linha da foto em que está o compasso escolhido, ampliada. */
+export function LinhaDoOriginal({ importacao, lugar }: { importacao: number; lugar: Lugar }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const centralizar = useCallback(() => {
+    const c = caixa.current;
+    if (c) c.scrollLeft = lugar.fracao * c.scrollWidth - c.clientWidth / 2;
+  }, [lugar.fracao]);
+  useEffect(centralizar, [centralizar]);
+  const nome = `Linha ${lugar.linha + 1} do original`;
+  return (
+    <figure className="linha-original">
+      <figcaption>{nome}</figcaption>
+      <div ref={caixa} tabIndex={0} role="group" aria-label={`${nome}, rolável`}>
+        <img src={urlDaLinha(importacao, lugar.pagina, lugar.linha)} alt={nome} onLoad={centralizar} />
+      </div>
+    </figure>
   );
 }
 

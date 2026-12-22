@@ -17,6 +17,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | Mudança de tom (pedido em 22/12/2026) | Concluída e aprovada |
 | 6. Refinamento, acessibilidade, backup, instalação; excluir músicas | Implementada; aguardando avaliação do usuário |
 | Abrir por ícone, em janela própria (pedido em 22/12/2026) | Implementada; aguardando avaliação do usuário |
+| Leitor de fotos mais preciso e conferência por linha (pedido em 22/12/2026) | Implementada; aguardando avaliação do usuário |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -75,6 +76,16 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Um `.exe` completo (sem Python nem Node) foi adiado: só compensa para distribuir a outras pessoas.
 - A janela própria tem perfil separado: as preferências de treino do navegador não passam para ela.
 
+## Leitor de fotos: decisões e verificação
+- A foto é recortada em linhas, e cada uma é lida sozinha em três versões; uma quarta leitura, da página inteira, traz título e andamento. Antes, um erro no começo contaminava a página, e "Violin"/"Vln." virava duas partes, com perda de uma.
+- Pauta só é aceita onde há cinco linhas igualmente espaçadas. Pautas ligadas, como no piano, seguem o método antigo.
+- Cada linha é relida na clave de Sol. A armadura é decidida por votação entre leituras e linhas vizinhas. Mudança de fórmula é deduzida pela soma das durações. Tudo o que é consertado fica marcado.
+- Um compasso só fica sem marca se duas leituras limpas concordam sem outra leitura limpa contra, ou se três concordam. Vozes ou acordes sobrepostos nunca contam como leitura limpa.
+- A conferência mostra a linha da foto do compasso escolhido. Fotos lidas pela versão anterior oferecem **Ler a foto de novo** (`VERSAO_LEITOR` em `importacoes.py`).
+- Medido em quatro partituras, em imagem limpa, foto simulada e papel curvo simulado: 426 de 474 compassos certos, contra 216 no método anterior. Compassos errados sem marca: 0, contra 42. Detalhes em `experimentos/omr/RESULTADOS.md`.
+- 78 testes do backend, 165 da interface e checagem de tipos. No Chrome, em cópia isolada: importação, conferência por linha, ler de novo, salvar e celular de 390 px; acessibilidade sem violações.
+- **Não verificado:** fotos de câmera de verdade. As regras foram ajustadas com estas mesmas partituras; em outras, o resultado pode ser pior.
+
 ## Verificado na janela própria
 - 73 testes do backend, 155 da interface e do motor, e checagem de tipos.
 - Ciclo real na cópia isolada, com o Chrome: abrir, segundo clique, fechar uma de duas janelas, desligar ao fechar a última, servidor derrubado por fora, foto em leitura e reabrir durante a espera. Nenhum processo sobrou.
@@ -112,7 +123,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Repetições, arcadas, dinâmicas, articulações, apojaturas e cifras não são importadas. Ritornelos são avisados, mas a música toca uma vez.
 - O dedo impresso na partitura não é lido; a digitação vem do motor.
 - Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
-- Sem PDF e sem manuscritos. Um erro repetido nas três leituras, em compasso que fecha, passa sem aviso.
+- Sem PDF e sem manuscritos. Um erro repetido em duas leituras limpas, em compasso que fecha, pode passar sem aviso.
 
 ## Verificado na etapa 3
 - 50 testes da interface e do motor, entre eles: 1000 repetições sem deriva, compassos simples e compostos, anacruse, mudança de andamento, prolongamento, pausa e troca de velocidade.
@@ -150,5 +161,5 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Seu Python fica em `%LOCALAPPDATA%\Programs\Python\Python314`.
 
 ## Próximos passos
-1. Usuário: experimentar a etapa 6; se possível, importar uma foto de papel tirada com o celular e ouvir o som nele.
+1. Usuário: experimentar o leitor novo e a etapa 6; se possível, importar uma foto de papel tirada com o celular e ouvir o som nele.
 2. A primeira versão termina aqui. Itens do futuro (microfone, avaliação, PDF, repetições) dependem de novo pedido.

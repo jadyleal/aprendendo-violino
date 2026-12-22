@@ -28,6 +28,20 @@ São três imagens digitais de baixa resolução, não fotos de câmera. Eventos
 
 Nenhum ajuste vence sempre, e por isso a aplicação lê três versões e compara. O gabarito foi transcrito das imagens à mão, e as regras foram desenvolvidas com estas mesmas imagens: o resultado em outras partituras pode ser pior.
 
+## Leitura linha por linha (22/12/2026)
+Compassos com todas as alturas e durações certas. Entre parênteses, compassos errados que ficaram sem marca. "Foto" e "curva" são simuladas.
+
+| Partitura | Imagem | Método anterior | Linha por linha | Marcados para conferir |
+|---|---|---|---|---|
+| Brilha Brilha (17) | limpa / foto / curva | 17 / 17 / 17 | 17 / 17 / 17 | 0 / 4 / 0 |
+| Jingle Bells (27) | limpa / foto / curva | 27 / 27 / 4 | 27 / 27 / 27 | 0 / 2 / 1 |
+| O Holy Night (26) | limpa / foto / curva | 26 / 15 / 2 | 26 / 17 / 17 | 0 / 18 / 18 |
+| Jingle Bells (88) | limpa / foto / curva | 40 (29) / 9 (13) / 15 | 80 / 82 / 72 | 17 / 20 / 23 |
+
+No método anterior, compassos que sumiam por inteiro não eram marcados e não entram na conta entre parênteses. O Holy Night tem só 564 px de largura; em foto simulada, faltam pixels para ler pontos e colchetes.
+
+As regras foram desenvolvidas com estas mesmas quatro partituras. Não há medida em fotos de câmera nem em partituras novas.
+
 ## O que a etapa 4 precisa fazer
 - Trocar transparência por branco: o Audiveris não encontrou as pautas em um PNG transparente.
 - Reduzir imagens grandes: o limite é 20 milhões de pixels, abaixo do que muitos celulares produzem.

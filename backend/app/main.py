@@ -223,6 +223,11 @@ def criar_app(
         return FileResponse(imp.imagem(con, job_id, idx), media_type="image/jpeg",
                             headers={"X-Content-Type-Options": "nosniff"})
 
+    @protegidas.get("/importacoes/{job_id}/paginas/{idx}/linhas/{n}")
+    def ver_linha(job_id: int, idx: int, n: int, con: Con) -> FileResponse:
+        return FileResponse(imp.linha(con, job_id, idx, n), media_type="image/png",
+                            headers={"X-Content-Type-Options": "nosniff"})
+
     @protegidas.post("/importacoes/{job_id}/partitura", status_code=201)
     def concluir_importacao(
         job_id: int, conteudo: partituras.Conteudo, con: Con

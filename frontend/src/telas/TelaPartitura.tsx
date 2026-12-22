@@ -15,7 +15,7 @@ import {
   CORDAS, type NotaDigitada, candidatos, descreverDigitacao, digitar, mesmaDigitacao,
 } from "../musica/digitacao";
 import { definirTonalidade } from "../musica/edicao";
-import type { Aviso } from "../musica/importar";
+import type { Aviso, Lugar } from "../musica/importar";
 import { explicar } from "../musica/teoria";
 import { FIGURAS, NOME_FIGURA, ehQuialtera, nomeDuracao } from "../musica/tempo";
 import type { Conteudo, Evento, Modo, Partitura } from "../musica/tipos";
@@ -106,6 +106,9 @@ interface EmConferencia {
   descartar: () => Promise<unknown>;
   /** Campo da fórmula de compasso, que remonta a importação. */
   formula: (alterado: boolean) => ReactNode;
+  /** Onde cada compasso inicial está na foto, e como mostrar o lugar. */
+  lugares: (Lugar | null)[];
+  trecho: (lugar: Lugar) => ReactNode;
 }
 
 type PropsEditor = { inicial: Conteudo; editando: boolean }
@@ -149,6 +152,26 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
     return mensagens ? [{ c, eventos, mensagens }] : [];
   }), [conteudo.compassos, conferidos, avisosIniciais]);
   const duvidas = useMemo(() => new Set(pendentes.map((p) => p.c)), [pendentes]);
+
+  // Um compasso corrigido ou inserido fica na linha do vizinho.
+  const [lugares] = useState(() => new Map(inicial.compassos.flatMap(({ eventos }, c) => {
+    const lugar = conferencia?.lugares[c];
+    return lugar ? [[eventos, lugar] as const] : [];
+  })));
+  const [ultimoLugar, setUltimoLugar] = useState<{ c: number; lugar: Lugar } | null>(null);
+  const lugarExato = lugares.get(compasso.eventos);
+  if (lugarExato && (ultimoLugar?.lugar !== lugarExato || ultimoLugar.c !== selecao.c))
+    setUltimoLugar({ c: selecao.c, lugar: lugarExato });
+  const lugar = useMemo(() => {
+    if (lugarExato) return lugarExato;
+    if (ultimoLugar?.c === selecao.c) return ultimoLugar.lugar;
+    for (let d = 1; d < conteudo.compassos.length; d++)
+      for (const c of [selecao.c - d, selecao.c + d]) {
+        const vizinho = lugares.get(conteudo.compassos[c]?.eventos ?? []);
+        if (vizinho) return vizinho;
+      }
+    return null;
+  }, [lugarExato, ultimoLugar, lugares, conteudo.compassos, selecao.c]);
 
   const salvar = useCallback(async () => {
     if (!podeSalvar) return;
@@ -276,6 +299,7 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
           aoConferir={(eventos) => setConferidos((x) => new Set(x).add(eventos))} />
       )}
 
+      {conferencia && lugar && conferencia.trecho(lugar)}
       <Pauta conteudo={conteudo} digitacoes={digitacoes} selecao={selecao} duvidas={duvidas}
         compacta={pautaFixa} fixa={pautaFixa}
         aoSelecionar={(posicao) => agir({ tipo: "selecionar", posicao })} />

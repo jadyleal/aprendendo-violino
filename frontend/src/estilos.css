@@ -271,6 +271,10 @@ progress { width: 100%; accent-color: var(--re); }
 .folhas.ampliado img { width: 220%; max-width: none; }
 .folhas figcaption { padding: 0.5rem; background: var(--painel); }
 
+.linha-original { display: grid; gap: 0.25rem; min-width: 0; margin: 0; }
+.linha-original > div { overflow-x: auto; border-radius: 0.75rem; background: #fff; }
+.linha-original img { display: block; width: 100%; min-width: 60rem; }
+
 .revisao, .conferir { display: grid; gap: 1.25rem; min-width: 0; }
 @media (min-width: 1200px) {
   main:has(.revisao) { max-width: 100rem; }

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { midi } from "./alturas";
+import porLinha from "./amostras/leituras-por-linha.json";
 import amostras from "./amostras/leituras-reais.json";
 import { criarConteudo } from "./edicao";
 import { importar } from "./importar";
@@ -166,4 +167,103 @@ test("quiáltera incompleta e ligadura sem par não quebram a partitura", () => 
 test("arquivo danificado ou sem notas é recusado com mensagem", () => {
   expect(() => foto("<score-partwise><part>")).toThrow("danificado");
   expect(() => foto(xml(QUATRO + nota("p whole")))).toThrow("Nenhuma nota");
+});
+// --- Leitura linha por linha ---
+
+/** Uma leitura por linhas: cada texto é uma linha da página; "|" separa os compassos. */
+const porLinhas = (...linhas: (string | null)[]) => `<score-partwise por-linhas="yes"><part id="P1">${linhas
+  .map((l) => (l === null ? '<measure linha-nao-lida="yes"><print new-system="yes"/></measure>'
+    : l.split("|").map((c, k) => `<measure>${k ? "" : '<print new-system="yes"/>'}${c}</measure>`).join("")))
+  .join("")}</part></score-partwise>`;
+const linhaDe = (atributos: string, ...compassos: string[]) =>
+  compassos.map((c, k) => (k ? "" : `<attributes><divisions>4</divisions>${atributos}</attributes>`) + c).join("|");
+const armadura = (n: number) => `<key><fifths>${n}</fifths></key>`;
+const DUAS = linha("C5 half, D5 half");
+
+test.each(Object.entries(porLinha))("partitura de 88 compassos: %s", (_, a) => {
+  const r = foto(...a.leituras);
+  const lidos = r.conteudo.compassos.map((c) => escrever([c]));
+  // Alinha pela maior sequência comum: um compasso a mais não desloca os seguintes.
+  const tabela = [new Array<number>(lidos.length + 1).fill(0)];
+  for (const g of a.gabarito) {
+    const nova = [0];
+    lidos.forEach((l, j) => nova.push(g === l ? tabela.at(-1)![j]! + 1
+      : Math.max(tabela.at(-1)![j + 1]!, nova[j]!)));
+    tabela.push(nova);
+  }
+  expect(tabela.at(-1)!.at(-1)).toBeGreaterThanOrEqual(80);
+  const marcados = new Set(r.avisos.map((x) => x.compasso));
+  const semAviso: number[] = [];
+  for (let i = a.gabarito.length, j = lidos.length; j > 0;) {
+    if (i && a.gabarito[i - 1] === lidos[j - 1] && tabela[i]![j] === tabela[i - 1]![j - 1]! + 1) { i--; j--; }
+    else if (i && tabela[i - 1]![j]! >= tabela[i]![j - 1]!) i--;
+    else if (!marcados.has(--j)) semAviso.push(j + 1);
+  }
+  expect(semAviso).toEqual([]);
+});
+
+test("clave trocada em uma linha é relida em Sol, sem perder a armadura", () => {
+  const certa = porLinhas(linhaDe(armadura(-1), linha("F4 half, B4 half").replace("<step>B</step>", "<step>B</step><alter>-1</alter>")));
+  const clave = "<clef><sign>F</sign><line>4</line></clef>";
+  const r = foto(certa, certa, porLinhas(linhaDe(clave, linha("A2 half, D3 half"))));
+  expect(r.conteudo.compassos.map((c) => escrever([c]))).toEqual(["65:20160 70:20160"]);
+  expect(doCompasso(r, 0)).toEqual([]);
+});
+
+test("armadura diferente em uma linha só é erro; a que continua vale", () => {
+  const l = (n: number) => linhaDe(n ? armadura(n) : "", CHEIO, CHEIO);
+  const lido = porLinhas(l(0), l(-1), l(0), l(2), l(2));
+  const r = foto(lido, lido, lido);
+  expect(r.conteudo.compassos.map((c) => c.quintas)).toEqual([0, 0, 0, 0, 0, 0, 2, 2, 2, 2]);
+  expect(doCompasso(r, 2).join()).toContain("Mantive a anterior");
+  expect(doCompasso(r, 5).join()).toContain("armadura muda por aqui");
+});
+
+test("mudança de fórmula aparece pela soma das durações, com aviso", () => {
+  const tres = linha("C5 half, D5 quarter");
+  const lido = porLinhas(linhaDe("", CHEIO, CHEIO, CHEIO, CHEIO), linhaDe("", ...new Array<string>(5).fill(tres)));
+  const r = foto(lido, lido, lido);
+  expect(r.conteudo.compassos.map((c) => c.tempos)).toEqual([4, 4, 4, 4, 3, 3, 3, 3, 3]);
+  expect(doCompasso(r, 4).join()).toContain("muda para 3/4");
+  expect(r.avisos.filter((a) => a.compasso !== null)).toHaveLength(1);
+  // A fórmula escolhida pelo usuário vale desde o começo.
+  const escolhida = importar([{ nome: "f", foto: true, leituras: [lido] }], "Foto", { tempos: 2, unidade: 4 });
+  expect(escolhida.conteudo.compassos[0]).toMatchObject({ tempos: 2, unidade: 4 });
+});
+
+test("dois compassos diferentes não bastam para mudar a fórmula", () => {
+  const tres = linha("C5 half, D5 quarter");
+  const lido = porLinhas(linhaDe("", CHEIO, CHEIO, tres, tres, CHEIO, CHEIO));
+  expect(foto(lido, lido).conteudo.compassos.every((c) => c.tempos === 4)).toBe(true);
+});
+
+test("ponto de aumento perdido volta só onde a escrita o pede", () => {
+  const r = foto(xml(QUATRO + CHEIO, linha("C5 half, D5 quarter, E5 eighth"), CHEIO));
+  expect(notas(r.conteudo)[1]).toBe("C5:2 D5:1.5 E5:0.5");
+  expect(doCompasso(r, 1).join()).toContain("Faltava um ponto de aumento");
+});
+
+test("vozes sobrepostas nunca passam sem aviso, mesmo com leituras iguais", () => {
+  const dupla = `${DUAS}<backup><duration>8</duration></backup>`;
+  const lido = porLinhas(linhaDe("", CHEIO, dupla, CHEIO));
+  const r = foto(lido, lido, lido);
+  expect([0, 1, 2].map((c) => doCompasso(r, c).length)).toEqual([0, 1, 0]);
+});
+
+test("linha não lida: outra leitura a cobre; sem nenhuma, fica um compasso marcado", () => {
+  const l = linhaDe("", CHEIO, CHEIO);
+  const coberta = foto(porLinhas(l, null, l), porLinhas(l, l, l), porLinhas(l, l, l));
+  expect(coberta.conteudo.compassos).toHaveLength(6);
+  const perdida = foto(porLinhas(l, null, l), porLinhas(l, null, l));
+  expect(perdida.conteudo.compassos).toHaveLength(5);
+  expect(doCompasso(perdida, 2).join()).toContain("linha inteira");
+  expect(perdida.lugares.map((x) => x?.linha)).toEqual([0, 0, 1, 2, 2]);
+  expect(foto(xml(QUATRO + CHEIO)).lugares).toEqual([null]);
+});
+
+test("partes que se alternam são a mesma pauta com nomes diferentes", () => {
+  const pausa = '<note><rest measure="yes"/><duration>16</duration><voice>1</voice></note>';
+  const duas = `<score-partwise><part id="P1"><measure>${QUATRO + CHEIO}</measure><measure>${pausa}</measure></part>`
+    + `<part id="P2"><measure>${QUATRO + pausa}</measure><measure>${DUAS}</measure></part></score-partwise>`;
+  expect(notas(foto(duas).conteudo)).toEqual(["C5:1 D5:1 E5:1 F5:1", "C5:2 D5:2"]);
 });

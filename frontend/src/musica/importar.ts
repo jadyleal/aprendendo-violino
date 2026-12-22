@@ -31,8 +31,18 @@ export interface Aviso {
   mensagem: string;
 }
 
+/** Onde o compasso está na foto. */
+export interface Lugar {
+  pagina: number;
+  linha: number;
+  /** Posição aproximada na linha, de 0 a 1. */
+  fracao: number;
+}
+
 export interface Importada {
   conteudo: Conteudo;
+  /** Um por compasso; nulo quando a foto não foi lida linha por linha. */
+  lugares: (Lugar | null)[];
   avisos: Aviso[];
 }
 
@@ -65,7 +75,12 @@ interface CompassoLido {
   sistema: number;
   /** Graus entre a última clave lida e a de Sol. */
   desvio: number;
+  /** Armadura em que as alterações das notas foram escritas. */
   armadura: number;
+  /** Vozes ou notas sobrepostas, que numa partitura de violino costumam ser erro de leitura. */
+  duvidoso: boolean;
+  /** Linha da página que o reconhecimento não conseguiu ler. */
+  perdido: boolean;
 }
 
 interface Leitura {
@@ -73,6 +88,8 @@ interface Leitura {
   compositor: string | null;
   compassos: CompassoLido[];
   gerais: string[];
+  /** Cada linha da página foi lida em separado, com a própria clave e armadura. */
+  porLinhas: boolean;
 }
 
 const texto = (e: Element | null | undefined, seletor: string) =>
@@ -155,7 +172,14 @@ function lerAndamento(direcao: Element): Omit<Andamento, "tick"> | null {
  * não diz em que linha o erro termina, então só valem as linhas com notas mais graves
  * que o Sol solto, impossíveis no violino.
  */
-function corrigirClaves(compassos: CompassoLido[]): void {
+function corrigirClaves(compassos: CompassoLido[], porLinhas: boolean): void {
+  if (porLinhas) {
+    // Aqui se sabe em que linha está o erro; as outras leituras confirmam as notas.
+    for (const c of compassos)
+      if (c.desvio)
+        for (const e of c.eventos) if (e.altura) e.altura = deslocar(e.altura, c.desvio, c.armadura);
+    return;
+  }
   for (const sistema of new Set(compassos.map((c) => c.sistema))) {
     const linha = compassos.filter((c) => c.sistema === sistema);
     if (!linha.some((c) => c.eventos.some((e) => e.altura && midi(e.altura) < MIDI_MIN))) continue;
@@ -169,17 +193,39 @@ function corrigirClaves(compassos: CompassoLido[]): void {
 
 interface Voz { eventos: Evento[]; fim: number }
 
-function escolherParte(raiz: Element, gerais: string[]): Element {
+/** Os compassos da parte do violino. */
+function escolherCompassos(raiz: Element, foto: boolean, gerais: string[]): Element[] {
   const partes = [...raiz.children].filter((e) => e.tagName === "part");
   if (!partes.length) throw new ErroMusical("O arquivo não tem nenhuma parte musical.");
   const nome = (p: Element) =>
     texto([...raiz.querySelectorAll("score-part")].find((s) => s.id === p.id), "part-name") ?? "";
   const notas = (p: Element) => p.querySelectorAll("note > pitch").length;
+  const medidas = (p: Element) => [...p.children].filter((e) => e.tagName === "measure");
+  if (foto && partes.length > 1) {
+    // "Violin" na primeira linha e "Vln." nas outras viram duas partes, que nunca tocam juntas.
+    const todas = partes.map(medidas);
+    const colunas = todas[0]!.map((_, k) => todas.flatMap((p) => p[k] ?? []));
+    if (colunas.every((c) => c.filter((m) => notas(m) > 0).length <= 1))
+      return colunas.map((c) => c.find((m) => notas(m) > 0) ?? c[0]!);
+  }
   const violinos = partes.filter((p) => /viol[ií]n|vln/i.test(nome(p)) && notas(p) > 0);
   const escolhida = violinos[0] ?? partes.reduce((a, b) => (notas(b) > notas(a) ? b : a));
   if (partes.length > 1)
     gerais.push(`O arquivo tem ${partes.length} partes. Importei só "${nome(escolhida) || "a principal"}".`);
-  return escolhida;
+  return medidas(escolhida);
+}
+
+/** Divisões da semínima em vigor em cada compasso; cada parte tem a sua contagem. */
+function lerDivisoes(raiz: Element): Map<Element, number> {
+  const mapa = new Map<Element, number>();
+  for (const parte of raiz.querySelectorAll("part")) {
+    let atual = 1;
+    for (const m of parte.children) {
+      mapa.set(m, atual);
+      for (const d of m.querySelectorAll("attributes > divisions")) atual = Number(d.textContent) || atual;
+    }
+  }
+  return mapa;
 }
 
 function lerMusicXml(xml: string, foto: boolean): Leitura {
@@ -188,22 +234,25 @@ function lerMusicXml(xml: string, foto: boolean): Leitura {
   if (doc.querySelector("parsererror") || raiz.tagName !== "score-partwise")
     throw new ErroMusical("O MusicXML está danificado.");
   const gerais: string[] = [];
-  const parte = escolherParte(raiz, gerais);
-  if (parte.querySelector("repeat, ending, sound[dacapo], sound[dalsegno]"))
+  const porLinhas = foto && raiz.hasAttribute("por-linhas");
+  const medidas = escolherCompassos(raiz, foto, gerais);
+  const ha = (seletor: string) => medidas.some((m) => m.querySelector(seletor));
+  if (ha("repeat, ending, sound[dacapo], sound[dalsegno]"))
     gerais.push("Há sinais de repetição. Eles ainda não são aplicados: a música toca uma vez, do início ao fim.");
-  if (parte.querySelector("staves") && (numero(parte, "staves") ?? 1) > 1)
+  if (medidas.some((m) => (numero(m, "staves") ?? 1) > 1))
     gerais.push("A parte tem mais de uma pauta. Importei só a de cima.");
-  if (parte.querySelector("dynamics, wedge, harmony, articulations, ornaments, up-bow, down-bow"))
+  if (ha("dynamics, wedge, harmony, articulations, ornaments, up-bow, down-bow"))
     gerais.push("Arcadas, dinâmicas, articulações e cifras não são importadas. Elas continuam visíveis no original.");
 
-  let divisoes = 1;
+  const divisoesDe = lerDivisoes(raiz);
   let quintas = 0;
   let desvio = 0;
   let sistema = 0;
-  const compassos = [...parte.children].filter((e) => e.tagName === "measure").map((m): CompassoLido => {
+  const compassos = medidas.map((m): CompassoLido => {
+    let divisoes = divisoesDe.get(m) ?? 1;
     const lido: CompassoLido = {
       eventos: [], vazio: false, formula: null, quintas: null, modo: null, andamentos: [], mensagens: [],
-      sistema: 0, desvio: 0, armadura: 0,
+      sistema: 0, desvio: 0, armadura: 0, duvidoso: false, perdido: m.hasAttribute("linha-nao-lida"),
     };
     const dizer = (mensagem: string) => {
       if (!lido.mensagens.includes(mensagem)) lido.mensagens.push(mensagem);
@@ -216,7 +265,9 @@ function lerMusicXml(xml: string, foto: boolean): Leitura {
     for (const e of m.children) {
       const duracao = emTicks(numero(e, ":scope > duration") ?? 0);
       if (e.tagName === "print") {
-        if (e.matches("[new-system=yes], [new-page=yes]")) sistema++;
+        if (!e.matches("[new-system=yes], [new-page=yes]")) continue;
+        sistema++;
+        if (porLinhas) desvio = quintas = 0;
       } else if (e.tagName === "attributes") {
         divisoes = numero(e, "divisions") || divisoes;
         const beats = texto(e, "time > beats");
@@ -237,6 +288,7 @@ function lerMusicXml(xml: string, foto: boolean): Leitura {
         if (clave) desvio = desvioDaClave(clave);
       } else if (e.tagName === "backup") {
         cursor -= duracao;
+        lido.duvidoso ||= foto;
       } else if (e.tagName === "forward") {
         cursor += duracao;
       } else if (e.tagName === "direction" || e.tagName === "sound") {
@@ -264,6 +316,7 @@ function lerMusicXml(xml: string, foto: boolean): Leitura {
         }
         if (acorde) {
           dizer("Acorde: importei só a nota mais aguda.");
+          lido.duvidoso ||= foto;
           const alvo: Evento | undefined = ultimo?.voz.eventos[ultimo.indice];
           if (alvo?.altura && altura && midi(altura) > midi(alvo.altura)) alvo.altura = altura;
           continue;
@@ -303,11 +356,11 @@ function lerMusicXml(xml: string, foto: boolean): Leitura {
     return lido;
   });
   if (!compassos.length) throw new ErroMusical("O arquivo não tem compassos.");
-  if (foto) corrigirClaves(compassos);
+  if (foto) corrigirClaves(compassos, porLinhas);
   return {
     titulo: texto(raiz, "movement-title") ?? texto(raiz, "work > work-title"),
     compositor: texto(raiz, 'identification > creator[type="composer"]'),
-    compassos, gerais,
+    compassos, gerais, porLinhas,
   };
 }
 
@@ -367,6 +420,181 @@ function decidirFormula(
   return deduzida;
 }
 
+// --- Linhas da página ---------------------------------------------------------
+
+/** Compassos de cada leitura em uma linha; nulo quando a leitura não serve ali. */
+type LinhaLida = (CompassoLido[] | null)[];
+
+/**
+ * Separa as leituras por linha da página. A da página inteira pode ter perdido alguma
+ * linha: as notas dizem a qual cada uma corresponde. Sem leituras por linha, a página
+ * é uma linha só.
+ */
+function separarLinhas(leituras: Leitura[]): LinhaLida[] {
+  const linhas = leituras.map((l) => {
+    const grupos: CompassoLido[][] = [];
+    l.compassos.forEach((c, k) => {
+      if (k === 0 || c.sistema !== l.compassos[k - 1]!.sistema) grupos.push([]);
+      grupos.at(-1)!.push(c);
+    });
+    return grupos;
+  });
+  const modelo = leituras.findIndex((l) => l.porLinhas);
+  if (modelo < 0) return [leituras.map((l) => l.compassos)];
+  const temNotas = (linha: CompassoLido[] | undefined) =>
+    linha?.some((c) => c.eventos.some((e) => e.altura)) ?? false;
+  const notas = (linha: CompassoLido[]) => linha.flatMap((c) => assinatura(c.eventos));
+  const guia = linhas[modelo]!.map((_, i) => linhas.filter((_, n) => leituras[n]!.porLinhas)
+    .map((l) => notas(l[i] ?? [])).reduce((a, b) => (b.length > a.length ? b : a)));
+  const lugares = linhas.map((l, n) =>
+    (leituras[n]!.porLinhas ? guia.map((_, i) => i) : alinhar(guia, l.map(notas))));
+  return guia.map((_, i) => {
+    const daLinha = linhas.map((l, n) => {
+      const linha = l[lugares[n]![i]!];
+      return linha && !linha.some((c) => c.perdido) ? linha : null;
+    });
+    // Uma linha inteira de pausas, onde outra leitura viu notas, é falha de leitura.
+    return daLinha.some((l) => l && temNotas(l)) ? daLinha.map((l) => (l && temNotas(l) ? l : null)) : daLinha;
+  });
+}
+
+/** Passa as notas sem acidente próprio de uma armadura para outra. */
+function rearmar(c: CompassoLido, quintas: number): void {
+  for (const e of c.eventos)
+    if (e.altura && e.altura.alteracao === alteracaoDaArmadura(e.altura.letra, c.armadura))
+      e.altura = { ...e.altura, alteracao: alteracaoDaArmadura(e.altura.letra, quintas) };
+  c.armadura = quintas;
+}
+
+/**
+ * Decide a armadura de cada linha por votação e reescreve as notas nela. A armadura se
+ * repete em toda linha: uma diferente, que a linha seguinte não confirma, é erro.
+ */
+function acertarArmaduras(linhas: LinhaLida[]): void {
+  const votar = (linha: LinhaLida) => {
+    const votos = new Map<number, number>();
+    for (const l of linha) {
+      const c = l?.[0];
+      // Com a clave errada, os sinais ao lado dela também se perdem.
+      if (!c || c.desvio) continue;
+      const valor = c.quintas ?? c.armadura;
+      votos.set(valor, (votos.get(valor) ?? 0) + (c.quintas === null ? 1 : 3));
+    }
+    return [...votos].reduce<[number, number] | null>((a, b) => (a && a[1] >= b[1] ? a : b), null);
+  };
+  const inicios = linhas.map(votar);
+  let atual = inicios[0]?.[0] ?? 0;
+  linhas.forEach((linha, i) => {
+    const lida = inicios[i];
+    const seguinte = inicios[i + 1];
+    if (lida && lida[0] !== atual && (seguinte ? seguinte[0] === lida[0] : lida[1] > 3)) atual = lida[0];
+    const avisar = (mensagem: string) => linha.forEach((l) => l?.[0]?.mensagens.push(mensagem));
+    if (lida && lida[1] > 3 && lida[0] !== atual)
+      avisar("A armadura desta linha foi lida diferente da linha anterior e da seguinte. Mantive a anterior; confira.");
+    // Mudança no meio da linha: vale se duas leituras a viram ou se a linha seguinte a confirma.
+    const mudancas = linha.flatMap((l) => {
+      const k = l?.findIndex((c, q) => q > 0 && c.quintas !== null && !c.desvio) ?? -1;
+      return k < 0 ? [] : [{ k, quintas: l![k]!.quintas! }];
+    });
+    const comum = maisComum(mudancas, (m) => `${m.k}/${m.quintas}`);
+    const confirmada = comum && comum.quintas !== atual && (seguinte?.[0] === comum.quintas
+      || mudancas.filter((m) => m.quintas === comum.quintas).length > 1);
+    // A linha seguinte já começa em outra armadura: a mudança está nesta, mesmo mal lida.
+    const proxima = seguinte && seguinte[1] > 3 && seguinte[0] !== (confirmada ? comum.quintas : atual)
+      && (inicios[i + 2]?.[0] ?? seguinte[0]) === seguinte[0] ? seguinte[0] : null;
+    const mudanca = confirmada ? comum : comum && proxima !== null ? { k: comum.k, quintas: proxima } : null;
+    if (proxima !== null)
+      for (const l of linha)
+        l?.slice(-3).forEach((c) => c.mensagens.push(
+          "A armadura muda por aqui, mas o sinal não foi bem lido. Confira os sustenidos e bemóis."));
+    for (const l of linha)
+      l?.forEach((c, k) => {
+        rearmar(c, mudanca && k >= mudanca.k ? mudanca.quintas : atual);
+        c.quintas = k === 0 ? atual : k === mudanca?.k ? mudanca.quintas : null;
+      });
+    if (mudanca) atual = mudanca.quintas;
+  });
+}
+
+interface Evidencia { ticks: number; sozinha: boolean }
+
+/** 0 quando a soma combina com a fórmula; metade quando falta só o ponto da única nota. */
+const discordancia = (e: Evidencia, duracao: number) =>
+  (e.ticks === duracao ? 0 : e.sozinha && e.ticks * 3 === duracao * 2 ? 0.5 : 1);
+
+/** Compassos de custo que uma mudança de fórmula precisa economizar para ser aceita. */
+const CUSTO_MUDANCA = 2.5;
+/** Começar em uma fórmula diferente da deduzida para a página toda. */
+const CUSTO_COMECO = 1;
+
+/**
+ * Fórmula de cada compasso, em cada leitura. O sinal de uma mudança costuma se perder na
+ * foto, mas as durações mostram onde ela acontece: vários compassos seguidos passam a
+ * somar outro valor, em mais de uma leitura.
+ */
+function decidirFormulas(linhas: LinhaLida[], inicial: Formula, escolhida: boolean): Formula[][][] {
+  const chaves = (l: CompassoLido[]) => l.map((c) => assinatura(c.eventos));
+  const colunas: { linha: number; somas: Evidencia[] }[] = [];
+  const mapas = linhas.map((linha, i) => {
+    const presentes = linha.filter((l) => l !== null);
+    const tamanho = maisComum(presentes, (l) => l.length)?.length ?? 0;
+    const guia = presentes.find((l) => l.length === tamanho);
+    if (!guia) return null;
+    const inicio = colunas.length;
+    const pares = linha.map((l) => (l ? alinhar(chaves(guia), chaves(l)) : []));
+    guia.forEach((_, k) => colunas.push({
+      linha: i,
+      somas: linha.flatMap((l, n) => {
+        const c = l?.[pares[n]![k]!];
+        return c && !c.vazio && !c.duvidoso
+          ? [{ ticks: soma(c.eventos), sozinha: c.eventos.length === 1 }] : [];
+      }),
+    }));
+    return { inicio, pares };
+  });
+
+  const frequentes = new Map<number, number>();
+  for (const { somas } of colunas) {
+    const comum = maisComum(somas, (s) => s.ticks)?.ticks;
+    if (comum) frequentes.set(comum, (frequentes.get(comum) ?? 0) + 1);
+  }
+  const estados = [inicial, ...[...frequentes]
+    .filter(([ticks, n]) => n >= 3 && ticks !== duracaoDe(inicial))
+    .map(([ticks]) => deduzirFormula(ticks, linhas.flatMap((l) => l.flatMap((x) => x ?? []))
+      .map((c) => c.eventos).filter((e) => soma(e) === ticks)))
+    .filter((f, k, todas) => todas.findIndex((g) => duracaoDe(g) === duracaoDe(f)) === k)];
+  // Caminho mais barato: discordar das durações custa; mudar de fórmula custa mais.
+  let custos: number[] = estados.map((_, e) => (e ? (escolhida ? Infinity : CUSTO_COMECO) : 0));
+  const voltas = colunas.map(({ somas }, c) => {
+    const melhor = custos.indexOf(Math.min(...custos));
+    const origem = estados.map((_, e) => (c > 0 && custos[melhor]! + CUSTO_MUDANCA < custos[e]! ? melhor : e));
+    custos = estados.map((f, e) => custos[origem[e]!]! + (origem[e] === e ? 0 : CUSTO_MUDANCA)
+      + somas.reduce((s, x) => s + discordancia(x, duracaoDe(f)), 0) / Math.max(1, somas.length));
+    return origem;
+  });
+  const caminho = new Array<Formula>(colunas.length);
+  let e = custos.indexOf(Math.min(...custos));
+  for (let c = colunas.length - 1; c >= 0; c--) {
+    caminho[c] = estados[e]!;
+    e = voltas[c]![e]!;
+  }
+  let anterior = inicial;
+  return linhas.map((linha, i) => {
+    const mapa = mapas[i];
+    const formulas = linha.map((l, n) => {
+      let atual = mapa ? caminho[mapa.inicio]! : anterior;
+      return (l ?? []).map((_, k) => {
+        const coluna = mapa?.pares[n]!.indexOf(k) ?? -1;
+        if (coluna >= 0) atual = caminho[mapa!.inicio + coluna]!;
+        return atual;
+      });
+    });
+    const ultima = colunas.reduce((u, c, k) => (c.linha === i ? k : u), -1);
+    if (ultima >= 0) anterior = caminho[ultima]!;
+    return formulas;
+  });
+}
+
 // --- Compassos que não fecham -------------------------------------------------
 
 interface CompassoPronto {
@@ -376,9 +604,12 @@ interface CompassoPronto {
   /** 2 = fechou como lido; 1 = fechou com conserto; 0 = não fechou. */
   confianca: 0 | 1 | 2;
   mensagens: string[];
-  /** Compasso lido que deu origem a este, para armadura e andamento. */
-  origem: number;
-  primeiro: boolean;
+  /** O que muda a partir deste compasso; nulo quando nada foi escrito. */
+  quintas: number | null;
+  modo: Modo | null;
+  andamentos: Andamento[];
+  /** Linha da página e posição nela, preenchidas ao montar a página. */
+  lugar?: Omit<Lugar, "pagina">;
 }
 
 /** Divide em compassos exatos; nulo se alguma nota atravessar a divisão. */
@@ -411,6 +642,40 @@ function retirarSobra(eventos: Evento[], duracao: number) {
   return opcoes.size === 1 ? [...opcoes.values()][0]! : null;
 }
 
+/**
+ * Um compasso de cada fórmula, juntos por falta da barra entre eles. O sinal da nova
+ * fórmula pode ter sido lido como uma nota, bem na divisão.
+ */
+function dividirNaMudanca(eventos: Evento[], antes: number, depois: number) {
+  const tentar = (lista: Evento[]) => {
+    let t = 0;
+    const corte = lista.findIndex((e) => (t += e.duracao) === antes) + 1;
+    return corte && soma(lista) === antes + depois ? [lista.slice(0, corte), lista.slice(corte)] : null;
+  };
+  const direto = tentar(eventos);
+  if (direto) return { partes: direto, retirado: null };
+  let t = 0;
+  const falso = eventos.findIndex((e) => (t += e.duracao) > antes);
+  const partes = falso > 0 ? tentar(eventos.filter((_, k) => k !== falso)) : null;
+  return partes && { partes, retirado: eventos[falso]! };
+}
+
+/**
+ * Falta exatamente um ponto de aumento. Só o propõe onde a escrita o pede: na nota que
+ * está sozinha no compasso ou antes de uma figura que vale o ponto (♩. ♪).
+ */
+function reporPonto(eventos: Evento[], falta: number, pulso: number) {
+  const opcoes = new Map<string, { eventos: Evento[]; alvo: Evento; custo: number }>();
+  eventos.forEach((alvo, k) => {
+    if (eventos.length > 1 && eventos[k + 1]?.duracao !== falta) return;
+    if (alvo.pontos || alvo.duracao !== 2 * falta || alvo.quialtera[0] !== alvo.quialtera[1]) return;
+    const novos = eventos.map((e, q) => (q === k ? { ...e, pontos: 1, duracao: e.duracao + falta } : e));
+    opcoes.set(assinatura(novos).join(), { eventos: novos, alvo, custo: atravessam([novos], pulso) });
+  });
+  const [melhor, segunda] = [...opcoes.values()].sort((a, b) => a.custo - b.custo);
+  return melhor && (!segunda || segunda.custo > melhor.custo) ? melhor : null;
+}
+
 function fecharQuialteras(eventos: Evento[]): Evento[] {
   return agrupar(eventos).flatMap((grupo) => {
     const completo = [...grupo];
@@ -438,15 +703,25 @@ function repartir(eventos: Evento[], duracao: number): Evento[][] {
   return partes;
 }
 
-function ajustar(
-  lido: CompassoLido, k: number, total: number, formula: Formula, foto: boolean, anacruse: number,
-): CompassoPronto[] {
+interface Posicao {
+  primeiro: boolean;
+  ultimo: boolean;
+  /** Fórmulas dos compassos ao lado. */
+  anterior: Formula;
+  seguinte: Formula;
+  anacruse: number;
+}
+
+function ajustar(lido: CompassoLido, formula: Formula, foto: boolean, pos: Posicao): CompassoPronto[] {
   const duracao = duracaoDe(formula);
   const medida = { ...formula, duracao };
   const montar = (
     partes: Evento[][], confianca: 0 | 1 | 2, aviso?: string, tamanho = duracao,
   ): CompassoPronto[] => partes.map((eventos, i) => ({
-    eventos, duracao: tamanho, formula, confianca, origem: k, primeiro: i === 0,
+    eventos, duracao: tamanho, formula,
+    confianca: lido.duvidoso ? Math.min(1, confianca) as 0 | 1 : confianca,
+    quintas: i === 0 ? lido.quintas : null, modo: i === 0 ? lido.modo : null,
+    andamentos: i === 0 ? lido.andamentos : [],
     mensagens: [...(aviso ? [aviso] : []), ...(i === 0 ? lido.mensagens : [])],
   }));
   const completar = (eventos: Evento[]) => {
@@ -463,14 +738,33 @@ function ajustar(
       ? montar([eventos], 0, "Uma quiáltera estava incompleta. Completei com pausa.")
       : montar([eventos], 2);
   if (ticks < duracao) {
-    if (k === 0 && total > 1)
+    if (pos.primeiro && !pos.ultimo)
       return montar([eventos], foto ? 1 : 2,
         foto ? "Compasso inicial incompleto. Tratei como anacruse; confira se não falta nota." : undefined, ticks);
-    if (!foto || (k === total - 1 && anacruse > 0 && ticks + anacruse === duracao))
+    if (!foto || (pos.ultimo && pos.anacruse > 0 && ticks + pos.anacruse === duracao))
       return montar([eventos], 2, undefined, ticks);
+    const ponto = reporPonto(eventos, duracao - ticks, pulsoDoCompasso(formula.tempos, formula.unidade));
+    if (ponto)
+      return montar([ponto.eventos], 1,
+        `Faltava um ponto de aumento. Coloquei na ${nomeDe(ponto.alvo)}; confira.`);
     return montar([completar(eventos)], 0, "As durações não completam o compasso. Preenchi o final com pausa.");
   }
   if (foto) {
+    const antes = duracaoDe(pos.anterior) !== duracao ? pos.anterior : formula;
+    const depois = antes === formula ? pos.seguinte : formula;
+    if (duracaoDe(antes) !== duracaoDe(depois)) {
+      const mudanca = dividirNaMudanca(eventos, duracaoDe(antes), duracaoDe(depois));
+      if (mudanca) {
+        const sobra = mudanca.retirado ? ` e retirei uma ${nomeDe(mudanca.retirado)} que sobrava` : "";
+        const aviso = `Uma barra não foi reconhecida na mudança de compasso. Dividi${sobra}.`;
+        const partes = montar(mudanca.partes, 1, aviso);
+        // A armadura nova, escrita junto da fórmula, só vale depois da barra.
+        return partes.map((p, i) => ({
+          ...p, formula: i ? depois : antes, duracao: duracaoDe(i ? depois : antes),
+          quintas: i ? lido.quintas : null,
+        }));
+      }
+    }
     const exatas = dividir(eventos, duracao);
     if (exatas) return montar(exatas, 1, "Uma barra de compasso não foi reconhecida. Dividi pela duração.");
     const sobra = retirarSobra(eventos, duracao);
@@ -479,19 +773,60 @@ function ajustar(
       return montar(sobra.partes, 1,
         `Sobrava uma ${nomeDe(sobra.retirado)}. Retirei essa figura${divisao}.`);
     }
+    // Uma figura grande demais no lugar de outra: mantém o compasso e marca o lugar.
+    const maior = eventos.reduce((a, b) => (b.duracao > a.duracao ? b : a));
+    const vago = duracao - (ticks - maior.duracao);
+    const pausas = vago > 0 && maior.duracao >= 4 * vago ? decompor(vago, null, false) : null;
+    if (pausas)
+      return montar([eventos.flatMap((e) => (e === maior ? pausas : [e]))], 0,
+        `Uma ${nomeDe(maior)} não cabe neste compasso. Coloquei pausa no lugar; confira a nota no original.`);
   }
   return montar(repartir(eventos, duracao).map(completar), 0,
     "As durações passam do compasso. Separei o excesso em outro compasso.");
 }
 
-function ajustarLeitura(leitura: Leitura, inicial: Formula, foto: boolean): CompassoPronto[] {
-  let formula = inicial;
-  const primeiro = soma(leitura.compassos[0]!.eventos);
-  const anacruse = primeiro < duracaoDe(inicial) ? primeiro : 0;
-  return leitura.compassos.flatMap((c, k) => {
-    // Numa foto, uma fórmula nova só vale se as notas do compasso a confirmarem.
-    if (k > 0 && c.formula && (!foto || soma(c.eventos) === duracaoDe(c.formula))) formula = c.formula;
-    return ajustar(c, k, leitura.compassos.length, formula, foto, anacruse);
+/** Fórmulas como estão escritas num MusicXML. */
+function formulasEscritas(compassos: CompassoLido[], inicial: Formula): Formula[] {
+  let atual = inicial;
+  return compassos.map((c, k) => (atual = (k > 0 && c.formula) || atual));
+}
+
+/** Uma linha que nenhuma leitura conseguiu ler: um compasso vazio marca o lugar. */
+function linhaPerdida(formula: Formula): CompassoPronto {
+  const duracao = duracaoDe(formula);
+  return {
+    eventos: preencherComPausas(0, duracao, { ...formula, duracao }), duracao, formula, confianca: 0,
+    quintas: null, modo: null, andamentos: [],
+    mensagens: ["Uma linha inteira da partitura não pôde ser lida e falta aqui. Complete pelo original."],
+  };
+}
+
+function montarPagina(
+  leituras: Leitura[], inicial: Formula, foto: boolean, escolhida: boolean,
+): CompassoPronto[] {
+  const linhas = separarLinhas(leituras);
+  if (leituras.some((l) => l.porLinhas)) acertarArmaduras(linhas);
+  const formulas = foto ? decidirFormulas(linhas, inicial, escolhida)
+    : [[formulasEscritas(leituras[0]!.compassos, inicial)]];
+  let corrente = inicial;
+  return linhas.flatMap((linha, i) => {
+    const prontas = linha.flatMap((l, n) => {
+      if (!l) return [];
+      const fs = formulas[i]![n]!;
+      const primeira = i === 0 ? soma(l[0]!.eventos) : 0;
+      const anacruse = linhas.length === 1 && primeira < duracaoDe(inicial) ? primeira : 0;
+      return [l.flatMap((c, k) => ajustar(c, fs[k]!, foto, {
+        primeiro: i === 0 && k === 0, ultimo: i === linhas.length - 1 && k === l.length - 1,
+        anterior: fs[k - 1] ?? corrente,
+        seguinte: fs[k + 1] ?? formulas[i + 1]?.find((f) => f.length)?.[0] ?? fs[k]!,
+        anacruse,
+      }))];
+    });
+    const compassos = prontas.length ? comparar(prontas, leituras.length) : [linhaPerdida(corrente)];
+    corrente = compassos.at(-1)!.formula;
+    if (leituras.some((l) => l.porLinhas))
+      compassos.forEach((c, k) => (c.lugar = { linha: i, fracao: (k + 0.5) / compassos.length }));
+    return compassos;
   });
 }
 
@@ -528,37 +863,48 @@ function alinhar(base: string[][], outra: string[][]): number[] {
   return pares;
 }
 
+/** Peso de uma leitura, pela confiança: uma limpa vale mais que duas consertadas. */
+const PESO = [1, 2, 5] as const;
+
+/** Leituras iguais que bastam, mesmo que outra discorde. */
+const MAIORIA = 3;
+
 /** Junta as leituras, compasso a compasso, e marca onde elas não concordam. */
-function comparar(leituras: CompassoPronto[][]): { base: number; compassos: CompassoPronto[] } {
-  const media = (l: CompassoPronto[]) => l.reduce((s, c) => s + c.confianca, 0) / l.length;
-  const base = leituras.reduce((m, l, k) => (media(l) > media(leituras[m]!) ? k : m), 0);
+function comparar(leituras: CompassoPronto[][], total: number): CompassoPronto[] {
+  const tamanho = maisComum(leituras, (l) => l.length)!.length;
+  const nota = (l: CompassoPronto[]) =>
+    l.reduce((s, c) => s + PESO[c.confianca], 0) / l.length + (l.length === tamanho ? 0.5 : 0);
+  const base = leituras.reduce((m, l, k) => (nota(l) > nota(leituras[m]!) ? k : m), 0);
   const assinaturas = leituras.map((l) => l.map((c) => assinatura(c.eventos)));
   const outras = leituras.flatMap((l, k) =>
     k === base ? [] : [{ l, pares: alinhar(assinaturas[base]!, assinaturas[k]!) }]);
 
-  const compassos = leituras[base]!.map((atual, i) => {
+  return leituras[base]!.map((atual, i) => {
     const versoes = [atual, ...outras.flatMap(({ l, pares }) => l[pares[i]!] ?? [])]
       .filter((v) => v === atual || v.duracao === atual.duracao);
     const grupos = new Map<string, { peso: number; votos: number; versao: CompassoPronto }>();
     for (const v of versoes) {
       const chave = assinatura(v.eventos).join();
       const g = grupos.get(chave) ?? { peso: 0, votos: 0, versao: v };
-      g.peso += 1 + v.confianca;
+      g.peso += PESO[v.confianca];
       g.votos++;
       if (v.confianca > g.versao.confianca) g.versao = v;
       grupos.set(chave, g);
     }
     const melhor = [...grupos.values()].reduce((a, b) => (b.peso > a.peso ? b : a));
     const seguro = melhor.votos > 1 && melhor.versao.confianca === 2
-      && [...grupos.values()].every((g) => g === melhor || g.versao.confianca === 0);
+      && (melhor.votos >= MAIORIA
+        || [...grupos.values()].every((g) => g === melhor || g.versao.confianca < 2));
     const mensagens = [...melhor.versao.mensagens];
-    if (!seguro && (grupos.size > 1 || versoes.length < leituras.length))
+    if (!seguro && (grupos.size > 1 || versoes.length < total))
       mensagens.push("As leituras da imagem não concordam neste compasso.");
+    else if (melhor.versao.confianca < 2 && !mensagens.length)
+      mensagens.push("Este compasso foi lido com dúvida. Confira as notas.");
     return {
-      ...melhor.versao, mensagens, formula: atual.formula, origem: atual.origem, primeiro: atual.primeiro,
+      ...melhor.versao, mensagens, formula: atual.formula, quintas: atual.quintas, modo: atual.modo,
+      andamentos: [atual, ...versoes].find((v) => v.andamentos.length)?.andamentos ?? [],
     };
   });
-  return { base, compassos };
 }
 
 // --- Montagem -----------------------------------------------------------------
@@ -585,6 +931,7 @@ export function importar(
 ): Importada {
   const avisos: Aviso[] = [];
   const compassos: Compasso[] = [];
+  const lugares: (Lugar | null)[] = [];
   const andamentos: Andamento[] = [];
   let formula = formulaEscolhida;
   let quintas = 0;
@@ -593,7 +940,7 @@ export function importar(
   let compositor: string | null = null;
   let tick = 0;
 
-  for (const pagina of paginas) {
+  for (const [numeroDaPagina, pagina] of paginas.entries()) {
     const gerais: string[] = [];
     if (!pagina.leituras.length) {
       avisos.push({ compasso: null, mensagem: `"${pagina.nome}" não pôde ser lida e ficou de fora.` });
@@ -601,12 +948,14 @@ export function importar(
     }
     const leituras = pagina.leituras.map((x) => lerMusicXml(x, pagina.foto));
     const inicial = formulaEscolhida ?? decidirFormula(leituras, pagina.foto, formula, gerais);
-    const { base, compassos: prontos } = comparar(
-      leituras.map((l) => ajustarLeitura(l, inicial, pagina.foto)));
-    const escolhida = leituras[base]!;
-    gerais.push(...escolhida.gerais);
+    const prontos = montarPagina(leituras, inicial, pagina.foto, formulaEscolhida !== null);
+    // Um sinal visto por uma leitura só costuma ser engano dela.
+    const ditas = leituras.flatMap((l) => l.gerais);
+    gerais.push(...new Set(ditas.filter((g) =>
+      leituras.length === 1 || ditas.filter((x) => x === g).length > 1)));
 
-    const titulos = leituras.map((l) => l.titulo);
+    // A leitura por linhas não traz título.
+    const titulos = leituras.filter((l) => !l.porLinhas).map((l) => l.titulo);
     if (titulo === null) {
       titulo = melhorTexto(titulos);
       if (titulo && new Set(titulos).size > 1)
@@ -616,17 +965,17 @@ export function importar(
 
     const armadura = maisComum(leituras.flatMap((l) => l.compassos[0]!.quintas ?? []), (q) => q);
     prontos.forEach((c, i) => {
-      const lido = escolhida.compassos[c.origem]!;
-      if (c.primeiro) {
-        const nova = i === 0 ? armadura : lido.quintas;
-        if (nova !== undefined && nova !== null) quintas = nova;
-        modo = lido.modo ?? modo;
-        for (const a of lido.andamentos) {
-          const quando = tick + Math.min(a.tick, c.duracao - 1);
-          if (quando > (andamentos.at(-1)?.tick ?? -1))
-            andamentos.push({ ...a, tick: quando, bpm: Math.max(20, Math.min(300, Math.round(a.bpm))) });
-        }
+      const nova = i === 0 ? armadura ?? c.quintas : c.quintas;
+      if (nova !== null) quintas = nova;
+      modo = c.modo ?? modo;
+      for (const a of c.andamentos) {
+        const quando = tick + Math.min(a.tick, c.duracao - 1);
+        if (quando > (andamentos.at(-1)?.tick ?? -1))
+          andamentos.push({ ...a, tick: quando, bpm: Math.max(20, Math.min(300, Math.round(a.bpm))) });
       }
+      const anterior = i > 0 ? prontos[i - 1]!.formula : c.formula;
+      if (pagina.foto && duracaoDe(anterior) !== duracaoDe(c.formula))
+        c.mensagens.push(`O compasso muda para ${c.formula.tempos}/${c.formula.unidade} aqui, pela soma das durações. Confira.`);
       let inicio = 0;
       const eventos = c.eventos.map((e): Evento => {
         const novo = { ...e, inicio };
@@ -634,6 +983,7 @@ export function importar(
         return novo;
       });
       avisos.push(...c.mensagens.map((mensagem) => ({ compasso: compassos.length, mensagem })));
+      lugares.push(c.lugar ? { pagina: numeroDaPagina, ...c.lugar } : null);
       compassos.push({
         ...c.formula, quintas, modo: modo ?? "maior", duracao: c.duracao, eventos,
       });
@@ -667,5 +1017,5 @@ export function importar(
     avisos.push({ compasso: null, mensagem: "O título não foi reconhecido. Usei o nome do arquivo." });
   }
   avisos.sort((a, b) => (a.compasso ?? -1) - (b.compasso ?? -1));
-  return { conteudo: { titulo, compositor, andamentos, compassos: conferidos }, avisos };
+  return { conteudo: { titulo, compositor, andamentos, compassos: conferidos }, lugares, avisos };
 }

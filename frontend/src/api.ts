@@ -115,7 +115,13 @@ export interface ResumoImportacao {
 }
 
 export interface Importacao extends Omit<ResumoImportacao, "nomes"> {
-  paginas: { nome: string; tipo: "imagem" | "musicxml"; erro: string | null; leituras: string[] }[];
+  paginas: {
+    nome: string; tipo: "imagem" | "musicxml"; erro: string | null; leituras: string[];
+    /** Recortes das linhas da partitura, para conferir de perto. */
+    linhas: number;
+    /** Lida por uma versão anterior do leitor de fotos. */
+    desatualizada: boolean;
+  }[];
 }
 
 export const listarImportacoes = () =>
@@ -140,6 +146,9 @@ export const apagarImportacao = (id: number) =>
 
 export const urlDaPagina = (id: number, indice: number) =>
   `/api/importacoes/${id}/paginas/${indice}/imagem`;
+
+export const urlDaLinha = (id: number, pagina: number, linha: number) =>
+  `/api/importacoes/${id}/paginas/${pagina}/linhas/${linha}`;
 
 export const lerPartitura = (id: number) => pedir<Partitura>(`/partituras/${id}`);
 

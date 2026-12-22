@@ -22,6 +22,8 @@ from .reconhecimento import (
 MAX_PAGINAS = 20
 MAX_BYTES = 40_000_000
 MAX_LADO_VISUALIZACAO = 2200
+#: Muda quando o leitor de fotos melhora: o que foi lido antes pode ser lido de novo.
+VERSAO_LEITOR = 2
 
 log = logging.getLogger("uvicorn.error")
 
@@ -34,6 +36,10 @@ class Pagina(BaseModel):
     erro: str | None
     #: MusicXML de cada leitura; vazio enquanto não estiver pronta.
     leituras: list[str] = []
+    #: Quantas linhas da partitura têm recorte para conferir de perto.
+    linhas: int = 0
+    #: A foto foi lida por uma versão anterior do leitor.
+    desatualizada: bool = False
 
 
 class ResumoImportacao(BaseModel):
@@ -104,18 +110,30 @@ class Importacoes:
         prontas = j["status"] in ("pronta", "concluida")
         return Importacao(
             id=job_id, estado=j["status"], erro=j["error"], partitura=j["score_id"],
-            paginas=[
-                Pagina(nome=p["file_name"], tipo=p["kind"], erro=p["error"],
-                       leituras=self._leituras(job_id, p["idx"]) if prontas else [])
-                for p in self._paginas(con, job_id)
-            ],
+            paginas=[self._pagina(job_id, p, prontas) for p in self._paginas(con, job_id)],
         )
+
+    def _pagina(self, job_id: int, p: sqlite3.Row, pronta: bool) -> Pagina:
+        pagina = Pagina(nome=p["file_name"], tipo=p["kind"], erro=p["error"])
+        if pronta:
+            versao, pagina.leituras = self._leituras(job_id, p["idx"])
+            pagina.linhas = len(list(self._pasta(job_id, p["idx"]).glob("linha_*.png")))
+            pagina.desatualizada = (
+                p["kind"] == "imagem" and bool(pagina.leituras) and versao < VERSAO_LEITOR)
+        return pagina
 
     def imagem(self, con: sqlite3.Connection, job_id: int, idx: int) -> Path:
         self._job(con, job_id)
         caminho = self._pasta(job_id, idx) / "visualizacao.jpg"
         if not caminho.is_file():
             raise ErroImportacao(404, "Esta página não tem imagem.")
+        return caminho
+
+    def linha(self, con: sqlite3.Connection, job_id: int, idx: int, n: int) -> Path:
+        self._job(con, job_id)
+        caminho = self._pasta(job_id, idx) / f"linha_{n:02}.png"
+        if not caminho.is_file():
+            raise ErroImportacao(404, "Esta linha não tem recorte.")
         return caminho
 
     # --- Recebimento ---
@@ -157,7 +175,8 @@ class Importacoes:
         )
 
     def iniciar(self, con: sqlite3.Connection, job_id: int) -> None:
-        if self._job(con, job_id)["status"] not in ("recebendo", "falhou"):
+        # Uma importação pronta pode ser lida de novo quando o leitor melhora.
+        if self._job(con, job_id)["status"] not in ("recebendo", "falhou", "pronta"):
             raise ErroImportacao(409, "Esta importação já foi iniciada.")
         paginas = self._paginas(con, job_id)
         if not paginas:
@@ -246,11 +265,16 @@ class Importacoes:
 
     def _gravar_leituras(self, job_id: int, idx: int, leituras: list[str]) -> None:
         (self._pasta(job_id, idx) / "leituras.json").write_text(
-            json.dumps(leituras, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"versao": VERSAO_LEITOR, "leituras": leituras}, ensure_ascii=False),
+            encoding="utf-8")
 
-    def _leituras(self, job_id: int, idx: int) -> list[str]:
+    def _leituras(self, job_id: int, idx: int) -> tuple[int, list[str]]:
+        """Versão do leitor e o que ele leu. A primeira versão gravava só a lista."""
         arquivo = self._pasta(job_id, idx) / "leituras.json"
-        return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.is_file() else []
+        if not arquivo.is_file():
+            return VERSAO_LEITOR, []
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
+        return (1, dados) if isinstance(dados, list) else (dados["versao"], dados["leituras"])
 
     @staticmethod
     def _job(con: sqlite3.Connection, job_id: int) -> sqlite3.Row:

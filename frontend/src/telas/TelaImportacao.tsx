@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ErroApi, type Importacao, apagarImportacao, concluirImportacao, iniciarImportacao, lerImportacao,
 } from "../api";
-import { Original } from "../componentes/Original";
+import { LinhaDoOriginal, Original } from "../componentes/Original";
 import { type Formula, importar } from "../musica/importar";
 import { ErroMusical, type Conteudo } from "../musica/tipos";
 import { irPara } from "../rota";
@@ -59,7 +59,9 @@ export function TelaImportacao({ id, aoPerderAcesso }: { id: number; aoPerderAce
       </div>
     );
   if (!importacao) return <p role="status">Abrindo importação…</p>;
-  if (importacao.estado === "pronta") return <Revisao importacao={importacao} descartar={descartar} />;
+  if (importacao.estado === "pronta") return (
+    <Revisao importacao={importacao} descartar={descartar} lerDeNovo={tentarDeNovo} />
+  );
   if (importacao.estado === "falhou")
     return (
       <>
@@ -92,7 +94,9 @@ export function TelaImportacao({ id, aoPerderAcesso }: { id: number; aoPerderAce
   );
 }
 
-function Revisao({ importacao, descartar }: { importacao: Importacao; descartar: () => void }) {
+function Revisao({ importacao, descartar, lerDeNovo }: {
+  importacao: Importacao; descartar: () => void; lerDeNovo: () => void;
+}) {
   const [formula, setFormula] = useState<Formula | null>(null);
   const resultado = useMemo(() => {
     try {
@@ -132,8 +136,18 @@ function Revisao({ importacao, descartar }: { importacao: Importacao; descartar:
     <div className="revisao">
       <Original importacao={importacao.id} paginas={importacao.paginas} />
       <div className="conferir">
+        {importacao.paginas.some((p) => p.desatualizada) && (
+          <div className="painel" role="note">
+            <p>O leitor de fotos melhorou depois que esta foto foi lida.</p>
+            <button type="button" onClick={() => {
+              if (confirm("Ler a foto de novo desfaz as correções feitas nesta tela. Continuar?")) lerDeNovo();
+            }}>Ler a foto de novo</button>
+          </div>
+        )}
         <Editor key={atual} inicial={resultado.conteudo} editando conferencia={{
           avisos: resultado.avisos, salvar, descartar: apagar,
+          lugares: resultado.lugares,
+          trecho: (lugar) => <LinhaDoOriginal importacao={importacao.id} lugar={lugar} />,
           formula: (alterado) => (
             <label>
               Compasso
