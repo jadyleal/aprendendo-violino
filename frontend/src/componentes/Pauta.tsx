@@ -10,7 +10,7 @@ export const COR_CORDA: Record<Corda, string> = {
   sol: "#3ddc84", re: "#4aa8ff", la: "#c07bff", mi: "#ff9d3c",
 };
 const COR_PAUTA = "#dfe3ff";
-const COR_PROBLEMA = "#ff8095";
+export const COR_PROBLEMA = "#ff8095";
 const LARGURA_CELULAR = 600;
 
 interface Props {
@@ -18,11 +18,13 @@ interface Props {
   digitacoes: (NotaDigitada | null)[][];
   selecao: Posicao;
   aoSelecionar: (posicao: Posicao) => void;
+  /** Altura limitada, com rolagem própria que acompanha a seleção. */
+  compacta?: boolean;
 }
 
 const chave = (p: Posicao) => `${p.c}/${p.i}`;
 
-export function Pauta({ conteudo, digitacoes, selecao, aoSelecionar }: Props) {
+export function Pauta({ conteudo, digitacoes, selecao, aoSelecionar, compacta = false }: Props) {
   const area = useRef<HTMLDivElement>(null);
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);
   const [pronto, setPronto] = useState(false);
@@ -88,7 +90,7 @@ export function Pauta({ conteudo, digitacoes, selecao, aoSelecionar }: Props) {
   }
 
   return (
-    <div className="pauta">
+    <div className={compacta ? "pauta compacta" : "pauta"}>
       {erro && <p className="erro" role="alert">Não foi possível desenhar a partitura.</p>}
       {!pronto && !erro && <p role="status">Preparando a partitura…</p>}
       <div ref={area} onClick={clicar} role="img"
@@ -134,5 +136,14 @@ function destacar(area: HTMLElement, selecao: Posicao) {
   const grupo = area.querySelector(`[data-evento="${chave(selecao)}"]`);
   if (!grupo) return;
   grupo.classList.add("selecionado");
-  grupo.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  const quadro = area.closest(".compacta");
+  if (!quadro) {
+    grupo.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    return;
+  }
+  // Rola só a pauta, nunca a página: a pista precisa ficar parada.
+  const alvo = grupo.getBoundingClientRect();
+  const visivel = quadro.getBoundingClientRect();
+  if (alvo.top < visivel.top + 10 || alvo.bottom > visivel.bottom - 30)
+    quadro.scrollTop += alvo.top - visivel.top - 60;
 }

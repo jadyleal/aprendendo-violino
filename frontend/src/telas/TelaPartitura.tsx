@@ -13,14 +13,15 @@ import { FIGURAS, NOME_FIGURA, ehQuialtera, nomeDuracao } from "../musica/tempo"
 import type { Conteudo, Evento, Partitura } from "../musica/tipos";
 import { nomeTonalidade } from "../musica/tonalidade";
 import { irPara, useConfirmarSaida } from "../rota";
+import { TelaTreino } from "./TelaTreino";
 
 interface Props {
   id: number;
-  editando: boolean;
+  modo: "ver" | "editar" | "treinar";
   aoPerderAcesso: () => void;
 }
 
-export function TelaPartitura({ id, editando, aoPerderAcesso }: Props) {
+export function TelaPartitura({ id, modo, aoPerderAcesso }: Props) {
   const [partitura, setPartitura] = useState<Partitura | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
@@ -46,15 +47,19 @@ export function TelaPartitura({ id, editando, aoPerderAcesso }: Props) {
       </div>
     );
   if (!partitura) return <p role="status">Abrindo partitura…</p>;
-  return <Editor key={versao} inicial={partitura} editando={editando} recarregar={carregar} />;
+  if (modo === "treinar") return <TelaTreino key={versao} partitura={partitura} />;
+  return <Editor key={versao} inicial={partitura} editando={modo === "editar"} recarregar={carregar}
+    aoSalvar={setPartitura} />;
 }
 
 function conteudoDe({ titulo, compositor, andamentos, compassos }: Partitura): Conteudo {
   return { titulo, compositor, andamentos, compassos };
 }
 
-function Editor({ inicial, editando, recarregar }: {
+function Editor({ inicial, editando, recarregar, aoSalvar }: {
   inicial: Partitura; editando: boolean; recarregar: () => void;
+  /** Mantém a versão salva para as outras telas da mesma partitura. */
+  aoSalvar: (p: Partitura) => void;
 }) {
   const [estado, agir] = useReducer(reduzir, inicial, (p) => iniciar(conteudoDe(p)));
   const [revisao, setRevisao] = useState(inicial.revisao);
@@ -78,6 +83,7 @@ function Editor({ inicial, editando, recarregar }: {
     try {
       const p = await salvarPartitura(inicial.id, revisao, conteudo);
       setRevisao(p.revisao);
+      aoSalvar(p);
       agir({ tipo: "salvo", conteudo });
     } catch (e) {
       setFalha({
@@ -86,7 +92,7 @@ function Editor({ inicial, editando, recarregar }: {
     } finally {
       setSalvando(false);
     }
-  }, [alterado, salvando, semTitulo, inicial.id, revisao, conteudo]);
+  }, [alterado, salvando, semTitulo, inicial.id, revisao, conteudo, aoSalvar]);
 
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
@@ -144,7 +150,12 @@ function Editor({ inicial, editando, recarregar }: {
           )}
           {editando
             ? <a className="botao secundario" href={`#${base}`}>Fechar edição</a>
-            : <a className="botao" href={`#${base}/editar`}>Editar</a>}
+            : (
+              <>
+                <a className="botao" href={`#${base}/treinar`}>Treinar</a>
+                <a className="botao secundario" href={`#${base}/editar`}>Editar</a>
+              </>
+            )}
         </div>
       </div>
 

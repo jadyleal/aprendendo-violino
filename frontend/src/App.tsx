@@ -45,11 +45,11 @@ export function App() {
 function Tela({ rota, acesso, aoPerderAcesso }: {
   rota: string; acesso: EstadoAcesso; aoPerderAcesso: () => void;
 }) {
-  const partitura = /^\/partitura\/(\d+)(\/editar)?$/.exec(rota);
+  const partitura = /^\/partitura\/(\d+)(?:\/(editar|treinar))?$/.exec(rota);
   if (partitura) {
     const id = Number(partitura[1]);
     return (
-      <TelaPartitura key={id} id={id} editando={Boolean(partitura[2])}
+      <TelaPartitura key={id} id={id} modo={(partitura[2] as "editar" | "treinar" | undefined) ?? "ver"}
         aoPerderAcesso={aoPerderAcesso} />
     );
   }

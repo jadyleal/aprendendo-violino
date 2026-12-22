@@ -206,3 +206,45 @@ button.nota:hover:not(:disabled) { background: var(--borda); }
 button.nota[aria-pressed="true"] { background: var(--borda); outline: 2px solid var(--texto); }
 .detalhes-nota { display: grid; gap: 0.75rem; }
 .detalhes-nota label { max-width: 24rem; }
+
+.treino { display: grid; gap: 0.75rem; min-width: 0; }
+.agora { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1.5rem; min-height: 2.25rem; }
+.agora strong { font-size: 1.5rem; line-height: 1.2; }
+
+.pista {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--borda);
+  border-radius: 0.75rem;
+  background: linear-gradient(#0d1022, #090b16);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pista.horizontal { height: clamp(13rem, 42vh, 24rem); }
+.pista.vertical { height: clamp(20rem, 56vh, 40rem); max-width: 34rem; margin: 0 auto; }
+
+.transporte { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.transporte .principal { min-width: 9rem; box-shadow: 0 0 18px rgb(74 168 255 / 0.45); }
+@media (max-width: 480px) {
+  .transporte button { flex: 1 1 auto; padding: 0 0.6rem; }
+  .transporte .principal { order: -1; flex-basis: 100%; }
+}
+
+.pauta.compacta { min-height: 9rem; max-height: 13rem; overflow-y: auto; }
+
+.controles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.25rem 2rem; }
+.controles fieldset { display: grid; align-content: start; gap: 0.5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.controles legend { padding: 0 0 0.25rem; font-weight: 700; color: var(--texto); }
+.controles .opcoes, .controles .par { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.controles .par label { flex: 1 1 7rem; }
+.painel .caixa { display: flex; align-items: center; gap: 0.6rem; min-height: 2.25rem; color: var(--texto); }
+.painel input[type="checkbox"] { flex: none; width: 1.25rem; min-height: 1.25rem; accent-color: var(--re); }
+.painel input[type="range"] { min-height: 2rem; padding: 0; border: 0; accent-color: var(--re); }
+/* Celular deitado: pista e botões precisam caber juntos. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body:has(.treino) .topo { display: none; }
+  main:has(.treino) { padding-top: 0.5rem; }
+  .treino { gap: 0.4rem; }
+  .agora { min-height: 0; }
+  .pista.horizontal { height: calc(100vh - 9.5rem); min-height: 10rem; }
+}

@@ -1,7 +1,7 @@
 # Aprendendo Violino
 Aplicação pessoal para aprender violino, inspirada em jogos musicais. Roda no computador e pode ser aberta no celular pela mesma rede.
 
-**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição) e editor para criar e corrigir músicas. Ainda não há som, treino nem importação. O andamento está em [PROGRESS.md](PROGRESS.md).
+**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição) editor para criar e corrigir músicas e treino com pista, som e metrônomo. Ainda não há importação por foto. O andamento está em [PROGRESS.md](PROGRESS.md).
 
 ## Requisitos
 Windows, [Node.js](https://nodejs.org) 26 e [Python](https://www.python.org) 3.14.
@@ -20,6 +20,14 @@ Opções: `iniciar.cmd -Porta 8001` e `iniciar.cmd -SomenteLocal` (sem acesso pe
 Se o endereço do computador mudar, reinicie a aplicação. Se ela escolher a rede errada, defina a variável de ambiente `VIOLINO_IP_LAN`. Para desfazer a liberação: `liberar-firewall.ps1 -Remover`.
 
 A conexão é HTTP, sem criptografia: use apenas em redes de confiança e não exponha à internet.
+
+## Treinar
+Abra uma música e clique em **Treinar**. A nota deve ser tocada quando o começo dela chega à linha branca.
+- **Contínuo:** a música corre no andamento escolhido, de 25% a 150%. Espaço toca e pausa, ← e → mudam de compasso e Home recomeça.
+- **Passo a passo:** você avança nota a nota, com espaço, → ou tocando na pista.
+- Dá para repetir um trecho, esconder a partitura e ajustar melodia e metrônomo separadamente. As preferências ficam em cada aparelho.
+
+O som é sintetizado, não uma gravação de violino. O aplicativo não ouve nem avalia o que você toca. O treino pausa se você trocar de aba ou bloquear o celular.
 
 ## Editar
 Abra uma música e clique em **Editar**, ou crie uma em **Nova partitura**. Escolha a duração, escreva as notas pelos botões ou pelo teclado (A a G) e salve. Os atalhos estão na própria tela. O que sobra do compasso vira pausa. Se a música tiver sido salva em outro aparelho, a aplicação avisa em vez de sobrescrever.

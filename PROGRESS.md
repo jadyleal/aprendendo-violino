@@ -2,7 +2,7 @@
 Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa.
 
 **Última atualização:** 21/12/2026
-**Situação:** etapa 2 em uso pelo usuário. A definir com ele: seguir para a etapa 3 (treino) ou antecipar a 4 (foto).
+**Situação:** etapa 3 implementada e testada; aguardando a avaliação do usuário para iniciar a etapa 4 (foto).
 
 ## Etapas
 | Etapa | Situação |
@@ -10,9 +10,9 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | 0. Análise e plano | Concluída e aprovada |
 | 1. Estrutura, SQLite, testes, acesso pela LAN | Concluída; celular confirmado pelo usuário |
 | Teste isolado do Audiveris | Concluído com fotos simuladas; faltam fotos reais |
-| 2. Motor musical e editor básico | Implementada; aguardando avaliação do usuário |
-| 3. Pista, partitura sincronizada e áudio | Próxima |
-| 4. Importação fotográfica e OMR | Pendente |
+| 2. Motor musical e editor básico | Concluída |
+| 3. Pista, partitura sincronizada e áudio | Implementada; aguardando avaliação do usuário |
+| 4. Importação fotográfica e OMR | Próxima |
 | 5. Biblioteca completa, histórico e teoria | Pendente |
 | 6. Refinamento, acessibilidade, backup, instalação | Pendente |
 
@@ -43,6 +43,22 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - OpenSheetMusicDisplay 3.0.0 adotado, carregado só ao abrir uma partitura (386 kB compactados).
 - Navegação por `#/rota`, sem biblioteca de rotas.
 
+- Treino: `treino/transporte.ts` é o relógio, baseado no tempo do áudio, e não conhece Web Audio; `treino/som.ts` é a saída. A pista e a partitura só perguntam a posição, já descontada a latência informada pelo navegador.
+- O som é agendado 0,3 s à frente. Mudar velocidade, trecho ou posição cancela o agendado e retoma do mesmo ponto.
+- Timbre sintetizado (dente de serra filtrado, com vibrato). Amostras reais dependem de licença adequada.
+- Pista: na horizontal, Mi em cima; na vertical, Sol à esquerda. Preferências de treino em `localStorage`, por aparelho, e não na tabela `setting`.
+- O usuário decidiu fazer a etapa 3 antes da 4.
+
+## Verificado na etapa 3
+- 50 testes da interface e do motor, entre eles: 1000 repetições sem deriva, compassos simples e compostos, anacruse, mudança de andamento, prolongamento, pausa e troca de velocidade.
+- No Chrome, música inteira a 150%: notas exatamente na grade do andamento; o texto da nota troca em até 35 ms após o som, sem piorar com o tempo.
+- Loop, pausa, passo a passo, celular em pé (390 px) e deitado (844×390).
+- **Não verificado:** som e atraso em um celular real, fones Bluetooth e qualidade do timbre ao ouvido.
+
+## Limitações do treino
+- Repetições da partitura (ritornelos) não são expandidas porque o modelo ainda não as representa; tratar na etapa 4.
+- Se o navegador informar mal a latência, a pista pode adiantar em fones Bluetooth. Se acontecer, criar um ajuste manual.
+
 ## Verificado na etapa 2
 - 28 testes do backend, 37 da interface e do motor (inclui os exemplos do MUSIC_ENGINE.md) e checagem de tipos.
 - No Chrome, em cópia isolada: abrir, clicar em nota, criar em 6/8, tercina, salvar e reabrir, digitação manual, conflito entre janelas, confirmação ao sair, apagar e toque em tela de 390 px.
@@ -62,7 +78,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 ## Pendências e problemas conhecidos
 - Aviso do Starlette nos testes: `httpx` será substituído por `httpx2`. Sem efeito hoje.
 - HTTP no celular: sem AudioWorklet, manter tela ligada nem PWA.
-- Fones Bluetooth atrasam o som em relação à pista; avaliar na etapa 3.
+- Mudanças de aba ou bloqueio de tela pausam o treino, de propósito.
 
 ## Ambiente
 - Windows 11, Node.js 26.15.1, Python 3.14.11, Git.
@@ -70,5 +86,5 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Seu Python fica em `%LOCALAPPDATA%\Programs\Python\Python314`.
 
 ## Próximos passos
-1. Usuário: avaliar o editor e a digitação sugerida; se possível, tirar de 3 a 5 fotos reais de partituras (etapa 4).
-2. Etapa 3: mapa de andamento, áudio e metrônomo, pista horizontal e vertical, partitura sincronizada, loop, velocidade e passo a passo.
+1. Usuário: avaliar o treino, inclusive no celular; colocar de 3 a 5 fotos reais de partituras em `fotos/`.
+2. Etapa 4: envio da foto, tratamento da imagem, Audiveris em segundo plano, leitura do MusicXML (também importado direto), avisos e revisão ao lado do original.
