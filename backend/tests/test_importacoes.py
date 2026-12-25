@@ -162,6 +162,37 @@ def test_localiza_so_o_que_tem_cinco_linhas():
     assert all(x <= 100 for x, _, _, _ in pautas)
 
 
+def desenhar_notas_agudas(img, topo, espaco=20):
+    """Notas na terceira linha suplementar e barras duplas de semicolcheia, como em Vivaldi."""
+    for x in range(400, img.shape[1] - 250, 60):
+        for k in (1, 2, 3):
+            cv2.line(img, (x - 18, topo - k * espaco), (x + 18, topo - k * espaco), 0, 2)
+        cv2.ellipse(img, (x, topo - 3 * espaco), (12, 9), -20, 0, 360, 0, -1)
+        cv2.line(img, (x - 11, topo - 3 * espaco), (x - 11, topo + 2 * espaco), 0, 2)
+    for y in (topo + espaco + 6, topo + 2 * espaco + 6):
+        cv2.rectangle(img, (389, y - 5), (1100, y + 5), 0, -1)
+
+
+def test_notas_agudas_nao_deslocam_nem_entortam_a_pauta():
+    img = desenhar_pautas([300, 700, 1100])
+    desenhar_notas_agudas(img, 700)
+    assert localizar_pautas(img, 20)[1][1] == pytest.approx(700, abs=6)
+    linhas = np.flatnonzero((separar_linhas(img, 20)[1].imagem[:, 200:300] < 128).mean(1) > 0.9)
+    fim = np.flatnonzero((separar_linhas(img, 20)[1].imagem[:, -300:-240] < 128).mean(1) > 0.9)
+    assert linhas.size and np.array_equal(linhas, fim)  # reta de ponta a ponta
+
+
+def test_papel_curvo_com_notas_agudas_fica_reto():
+    img = desenhar_pautas([300, 700, 1100])
+    desenhar_notas_agudas(img, 700)
+    x, y = np.meshgrid(np.arange(img.shape[1], dtype=np.float32), np.arange(len(img), dtype=np.float32))
+    curva = cv2.remap(img, x, y + 30 * np.sin(np.pi * x / img.shape[1]).astype(np.float32),
+                      cv2.INTER_CUBIC, borderValue=255)
+    tira = separar_linhas(curva, 20)[1].imagem
+    altura = [np.flatnonzero((tira[:, a: a + 20] < 128).mean(1) > 0.9)[-1] for a in (240, 760, 1300)]
+    assert np.ptp(altura) <= 5
+
+
 def test_posicao_volta_para_a_foto_torta():
     folha = cv2.cvtColor(desenhar_pautas([300, 700, 1100]), cv2.COLOR_GRAY2BGR)
     alt, larg = folha.shape[:2]

@@ -42,6 +42,26 @@ No método anterior, compassos que sumiam por inteiro não eram marcados e não 
 
 As regras foram desenvolvidas com estas mesmas quatro partituras. Não há medida em fotos de câmera nem em partituras novas.
 
+## Notas agudas e preto e branco (25/12/2026)
+Mesma medida, com o aplainamento corrigido e quatro versões por linha. Entre parênteses, errados sem marca.
+
+| Partitura | Imagem | Antes | Agora |
+|---|---|---|---|
+| Brilha Brilha (17) | limpa / foto / curva | 17 / 17 / 17 | 17 / 17 / 17 |
+| Jingle Bells (27) | limpa / foto / curva | 27 / 27 / 27 | 27 / 27 / 27 |
+| O Holy Night (26) | limpa / foto / curva | 26 / 17 / 17 | 26 / 22 / 18 |
+| Jingle Bells (88) | limpa / foto / curva | 80 / 82 / 72 | 87 / 85 / 88 |
+| A Primavera (35) | limpa / foto / curva | 18 (5) / não medido | 27 / 21 (3) / 18 (3) |
+
+Compassos com o ritmo certo em uma única leitura, por tratamento da imagem:
+
+| Tratamento | Primavera limpa | Primavera foto | Primavera curva | Jingle 88 foto | Holy Night foto |
+|---|---|---|---|---|---|
+| 20 px, nitidez leve | 17/35 | 13/35 | não medido | 65/88 | 9/26 |
+| 20 px, sem nitidez | 15/35 | 5/35 | não medido | 57/88 | 0/26 |
+| 24 px, nitidez forte | 23/35 | 3/35 | não medido | 62/88 | 20/26 |
+| 20 px, preto e branco local | 28/35 | 28/35 | 25/35 | 76/88 | 0/26 |
+
 ## O que a etapa 4 precisa fazer
 - Trocar transparência por branco: o Audiveris não encontrou as pautas em um PNG transparente.
 - Reduzir imagens grandes: o limite é 20 milhões de pixels, abaixo do que muitos celulares produzem.

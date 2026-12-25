@@ -211,6 +211,36 @@ function medirFaixas(compassos: CompassoLido[]): void {
 
 interface Voz { eventos: Evento[]; fim: number }
 
+/**
+ * Uma melodia só, que o reconhecimento separou em vozes: a mesma nota aparece em mais de
+ * uma, no mesmo instante. Nulo se houver notas diferentes soando juntas.
+ */
+function unirVozes(vozes: Voz[]): Evento[] | null {
+  const notas = vozes.flatMap((v) => {
+    let t = 0;
+    return v.eventos.flatMap((evento) => {
+      const inicio = t;
+      t += evento.duracao;
+      return evento.altura ? [{ inicio, evento }] : [];
+    });
+  }).sort((a, b) => a.inicio - b.inicio);
+  const unidas: Evento[] = [];
+  let fim = 0;
+  let anterior = -1;
+  for (const { inicio, evento } of notas) {
+    const ultima = unidas.at(-1);
+    if (inicio === anterior && ultima && midi(ultima.altura!) === midi(evento.altura!)
+      && ultima.duracao === evento.duracao) continue;
+    if (inicio < fim) return null;
+    const pausas = inicio > fim ? decompor(inicio - fim, null, false) : [];
+    if (!pausas) return null;
+    unidas.push(...pausas, evento);
+    anterior = inicio;
+    fim = inicio + evento.duracao;
+  }
+  return unidas;
+}
+
 /** Os compassos da parte do violino. */
 function escolherCompassos(raiz: Element, foto: boolean, gerais: string[]): Element[] {
   const partes = [...raiz.children].filter((e) => e.tagName === "part");
@@ -362,14 +392,19 @@ function lerMusicXml(xml: string, foto: boolean): Leitura {
       }
     }
     const comNotas = [...vozes.values()].filter((v) => v.eventos.some((x) => x.altura));
-    if (comNotas.length > 1) dizer("Há mais de uma voz. Importei só a que tem mais notas.");
+    const unidas = foto && comNotas.length > 1 ? unirVozes(comNotas) : null;
+    if (comNotas.length > 1 && !unidas) dizer("Há mais de uma voz. Importei só a que tem mais notas.");
     const notas = (v: Voz) => soma(v.eventos.filter((x) => x.altura));
     const principal = (comNotas.length ? comNotas : [...vozes.values()])
       .reduce<Voz | null>((a, b) => (a && notas(a) >= notas(b) ? a : b), null);
-    lido.eventos = principal?.eventos ?? [];
+    lido.eventos = unidas ?? principal?.eventos ?? [];
     Object.assign(lido, { sistema, desvio, armadura: quintas });
     // A pausa de semibreve sozinha vale o compasso inteiro em qualquer fórmula.
     const unico = lido.eventos.length === 1 ? lido.eventos[0]! : null;
+    if (foto && !lido.eventos.length) {
+      lido.duvidoso = true;
+      dizer("Nada foi reconhecido neste compasso. Confira se ele existe no original.");
+    }
     lido.vazio = !lido.eventos.some((x) => x.altura)
       && (lido.vazio || !unico && !lido.eventos.length || unico?.figura === "semibreve");
     return lido;
@@ -496,9 +531,8 @@ function acertarArmaduras(linhas: LinhaLida[]): void {
     for (const l of linha) {
       const c = l?.[0];
       // Com a clave errada, os sinais ao lado dela também se perdem.
-      if (!c || c.desvio) continue;
-      const valor = c.quintas ?? c.armadura;
-      votos.set(valor, (votos.get(valor) ?? 0) + (c.quintas === null ? 1 : 3));
+      if (!c || c.desvio || c.quintas === null) continue;
+      votos.set(c.quintas, (votos.get(c.quintas) ?? 0) + 3);
     }
     return [...votos].reduce<[number, number] | null>((a, b) => (a && a[1] >= b[1] ? a : b), null);
   };
@@ -506,9 +540,12 @@ function acertarArmaduras(linhas: LinhaLida[]): void {
   let atual = inicios[0]?.[0] ?? 0;
   linhas.forEach((linha, i) => {
     const lida = inicios[i];
-    const seguinte = inicios[i + 1];
+    // Linha seguinte sem armadura lida: nada indica mudança.
+    const seguinte = inicios[i + 1] ?? (i + 1 < linhas.length ? [atual, 1] as const : undefined);
     if (lida && lida[0] !== atual && (seguinte ? seguinte[0] === lida[0] : lida[1] > 3)) atual = lida[0];
     const avisar = (mensagem: string) => linha.forEach((l) => l?.[0]?.mensagens.push(mensagem));
+    if (!lida && atual !== 0)
+      avisar("A armadura desta linha não foi lida. Usei a da linha anterior; confira.");
     if (lida && lida[1] > 3 && lida[0] !== atual)
       avisar("A armadura desta linha foi lida diferente da linha anterior e da seguinte. Mantive a anterior; confira.");
     // Mudança no meio da linha: vale se duas leituras a viram ou se a linha seguinte a confirma.
@@ -525,8 +562,8 @@ function acertarArmaduras(linhas: LinhaLida[]): void {
     const mudanca = confirmada ? comum : comum && proxima !== null ? { k: comum.k, quintas: proxima } : null;
     if (proxima !== null)
       for (const l of linha)
-        l?.slice(-3).forEach((c) => c.mensagens.push(
-          "A armadura muda por aqui, mas o sinal não foi bem lido. Confira os sustenidos e bemóis."));
+        l?.slice(1).forEach((c) => c.mensagens.push(
+          "A armadura muda nesta linha, mas o sinal não foi bem lido. Confira os sustenidos e bemóis."));
     for (const l of linha)
       l?.forEach((c, k) => {
         rearmar(c, mudanca && k >= mudanca.k ? mudanca.quintas : atual);
@@ -707,10 +744,17 @@ function fecharQuialteras(eventos: Evento[]): Evento[] {
   });
 }
 
-/** Distribui o que não coube, sem perder notas. */
+/** Distribui o que não coube, sem perder notas. Uma quiáltera nunca é cortada ao meio. */
 function repartir(eventos: Evento[], duracao: number): Evento[][] {
   const partes: Evento[][] = [[]];
-  for (const e of eventos) {
+  for (const grupo of agrupar(eventos)) {
+    if (grupo.length > 1 && soma(grupo) <= duracao) {
+      if (soma(partes.at(-1)!) + soma(grupo) > duracao) partes.push([]);
+      partes.at(-1)!.push(...grupo);
+      continue;
+    }
+    // Só uma quiáltera mal lida passa de um compasso: vale o tempo dela, em pausa.
+    const e = grupo.length > 1 ? { ...criarPausa(0, "semibreve"), duracao: soma(grupo) } : grupo[0]!;
     const pedacos = e.duracao <= duracao ? [e]
       : Array.from({ length: Math.ceil(e.duracao / duracao) }, (_, k) =>
         Math.min(duracao, e.duracao - k * duracao))
@@ -727,6 +771,83 @@ function repartir(eventos: Evento[], duracao: number): Evento[][] {
 /** Compassos separados aqui dividem por igual o espaço do que foi lido. */
 const repartirFaixa = (f: Faixa | null, i: number, n: number): Faixa | null =>
   f && [f[0] + ((f[1] - f[0]) * i) / n, f[0] + ((f[1] - f[0]) * (i + 1)) / n];
+
+/** Tira a pausa de compasso inteiro que o reconhecimento acrescenta a um compasso já cheio. */
+function semPausaExtra(eventos: Evento[], duracao: number): Evento[] {
+  const fim = eventos.at(-1);
+  return eventos.length > 1 && fim && !fim.altura && fim.figura === "semibreve"
+    && soma(eventos) - fim.duracao >= duracao ? eventos.slice(0, -1) : eventos;
+}
+
+const MENSAGEM_COMBINADA =
+  "Nenhuma leitura sozinha completou este compasso. Juntei as durações de várias; confira.";
+
+/**
+ * Quando nenhuma leitura fecha o compasso, mas todas viram as mesmas figuras em ordem,
+ * escolhe para cada uma a duração mais votada entre as lidas, desde que a soma feche.
+ * Nulo se nada fechar ou se houver empate.
+ */
+function combinar(leituras: Evento[][], duracao: number): Evento[] | null {
+  const tamanho = maisComum(leituras, (l) => l.length)?.length ?? 0;
+  const iguais = leituras.filter((l) => l.length === tamanho);
+  if (tamanho < 2 || iguais.length < 2) return null;
+  const som = (e: Evento) => (e.altura ? midi(e.altura) : "p");
+  interface Caminho { votos: number; empate: boolean; eventos: Evento[] }
+  let caminhos = new Map<number, Caminho>([[0, { votos: 0, empate: false, eventos: [] }]]);
+  for (let k = 0; k < tamanho; k++) {
+    const lidos = iguais.map((l) => l[k]!);
+    const modelo = maisComum(lidos, som)!;
+    const opcoes = new Map<number, { votos: number; evento: Evento }>();
+    for (const e of lidos) {
+      const o = opcoes.get(e.duracao)
+        ?? { votos: 0, evento: { ...e, tipo: modelo.tipo, altura: modelo.altura, ligada: modelo.ligada } };
+      o.votos++;
+      opcoes.set(e.duracao, o);
+    }
+    const novos = new Map<number, Caminho>();
+    for (const [t, c] of caminhos)
+      for (const [d, o] of opcoes) {
+        if (t + d > duracao) continue;
+        const votos = c.votos + o.votos;
+        const atual = novos.get(t + d);
+        if (atual && atual.votos > votos) continue;
+        novos.set(t + d, {
+          votos, empate: c.empate || atual?.votos === votos, eventos: [...c.eventos, o.evento],
+        });
+      }
+    caminhos = novos;
+  }
+  const melhor = caminhos.get(duracao);
+  if (melhor && !melhor.empate) return melhor.eventos;
+  // Sem os traços de união, colcheias e semicolcheias parecem semínimas. As que alguma
+  // leitura viu mais curtas dividem por igual o tempo que as outras deixam.
+  const votadas = iguais[0]!.map((_, k) => maisComum(iguais.map((l) => l[k]!), (e) => `${som(e)}/${e.duracao}`)!);
+  const curta = votadas.map((e, k) => iguais.some((l) => l[k]!.duracao < e.duracao));
+  const resto = duracao - soma(votadas.filter((_, k) => !curta[k]));
+  const cada = resto / curta.filter(Boolean).length;
+  const figura = FIGURAS.find((f) => ticksDaFigura(f) === cada);
+  if (!figura) return null;
+  return votadas.map((e, k) => (curta[k] ? { ...e, figura, pontos: 0, duracao: cada, quialtera: [1, 1] } : e));
+}
+
+/** Aplica `combinar` aos compassos de uma linha que nenhuma leitura conseguiu fechar. */
+function combinarLinha(linha: LinhaLida, formulas: Formula[][]): LinhaLida {
+  const limpas = linha.map((l, n) => l?.map((c, k) => (c.vazio ? c
+    : { ...c, eventos: semPausaExtra(c.eventos, duracaoDe(formulas[n]![k]!)) })) ?? null);
+  const tamanho = maisComum(limpas.filter((l) => l !== null), (l) => l.length)?.length ?? 0;
+  const iguais = limpas.flatMap((l, n) => (l?.length === tamanho ? [{ l, fs: formulas[n]! }] : []));
+  if (iguais.length < 2) return limpas;
+  for (let k = 0; k < tamanho; k++) {
+    const duracao = duracaoDe(iguais[0]!.fs[k]!);
+    const lidos = iguais.map(({ l }) => l[k]!);
+    if (lidos.some((c) => c.vazio || soma(c.eventos) === duracao)) continue;
+    const eventos = combinar(lidos.map((c) => c.eventos), duracao);
+    if (!eventos) continue;
+    for (const { l } of iguais)
+      l[k] = { ...l[k]!, eventos, duvidoso: true, mensagens: [...l[k]!.mensagens, MENSAGEM_COMBINADA] };
+  }
+  return limpas;
+}
 
 interface Posicao {
   primeiro: boolean;
@@ -846,7 +967,8 @@ function montarPagina(
   const formulas = foto ? decidirFormulas(linhas, inicial, escolhida)
     : [[formulasEscritas(leituras[0]!.compassos, inicial)]];
   let corrente = inicial;
-  return linhas.flatMap((linha, i) => {
+  return linhas.flatMap((original, i) => {
+    const linha = foto && linhas.length > 1 ? combinarLinha(original, formulas[i]!) : original;
     const prontas = linha.flatMap((l, n) => {
       if (!l) return [];
       const fs = formulas[i]![n]!;
@@ -906,6 +1028,9 @@ const PESO = [1, 2, 5] as const;
 /** Leituras iguais que bastam, mesmo que outra discorde. */
 const MAIORIA = 3;
 
+/** Acima do Sol5 ou abaixo do Ré4, em linhas suplementares. */
+const foraDaPauta = (e: Evento) => e.altura !== null && (grau(e.altura) > 39 || grau(e.altura) < 29);
+
 /** Junta as leituras, compasso a compasso, e marca onde elas não concordam. */
 function comparar(leituras: CompassoPronto[][], total: number): CompassoPronto[] {
   const tamanho = maisComum(leituras, (l) => l.length)!.length;
@@ -933,6 +1058,14 @@ function comparar(leituras: CompassoPronto[][], total: number): CompassoPronto[]
       && (melhor.votos >= MAIORIA
         || [...grupos.values()].every((g) => g === melhor || g.versao.confianca < 2));
     const mensagens = [...melhor.versao.mensagens];
+    const ritmo = (c: CompassoPronto) => c.eventos.map((e) => `${e.altura ? "" : "p"}${e.duracao}`).join();
+    // Fora da pauta, uma linha suplementar a mais ou a menos muda a nota sem estragar a conta.
+    const outraAltura = [...grupos.values()].some((g) => g !== melhor && g.versao.confianca === 2
+      && ritmo(g.versao) === ritmo(melhor.versao)
+      && g.versao.eventos.some((e, k) => foraDaPauta(e) && e.altura && melhor.versao.eventos[k]!.altura
+        && grau(e.altura) !== grau(melhor.versao.eventos[k]!.altura!)));
+    if (seguro && outraAltura)
+      mensagens.push("Uma das leituras viu outra altura neste compasso. Confira as notas.");
     if (!seguro && (grupos.size > 1 || versoes.length < total))
       mensagens.push("As leituras da imagem não concordam neste compasso.");
     else if (melhor.versao.confianca < 2 && !mensagens.length)

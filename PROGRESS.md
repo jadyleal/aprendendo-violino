@@ -19,6 +19,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | Abrir por ícone, em janela própria (pedido em 22/12/2026) | Implementada; aguardando avaliação do usuário |
 | Leitor de fotos mais preciso e conferência por linha (pedido em 22/12/2026) | Implementada; aguardando avaliação do usuário |
 | Conferência por setores, com destaque na foto, e menu da nota (pedido do usuário) | Implementada; aguardando avaliação do usuário |
+| Notas agudas: escrita acima do Si5 e leitura de partituras como A Primavera (pedido em 25/12/2026) | Implementada; aguardando avaliação do usuário |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -53,7 +54,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Pista: na horizontal, Mi em cima; na vertical, Sol à esquerda. Preferências de treino em `localStorage`, por aparelho, e não na tabela `setting`.
 - O usuário decidiu fazer a etapa 3 antes da 4.
 
-- Importação: cada foto é tratada e lida em três versões, porque nenhum ajuste vence sempre. `backend/app/reconhecimento.py` cuida da imagem e do Audiveris; `importacoes.py`, da fila (uma importação por vez), que sobrevive a reinícios.
+- Importação: cada foto é tratada e lida em várias versões, porque nenhum ajuste vence sempre. `backend/app/reconhecimento.py` cuida da imagem e do Audiveris; `importacoes.py`, da fila (uma importação por vez), que sobrevive a reinícios.
 - `musica/importar.ts` lê o MusicXML, compara as leituras compasso a compasso e escolhe a mais coerente. Todo conserto (barra perdida, figura sobrando, clave falsa, fórmula deduzida) gera aviso.
 - Nada entra na biblioteca antes de o usuário salvar a revisão. O aviso some quando o compasso é corrigido ou marcado como certo.
 - Arquivos em `dados/importacoes/<id>/`, com nomes internos fixos. Apagar a partitura apaga também o original.
@@ -77,6 +78,17 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Um `.exe` completo (sem Python nem Node) foi adiado: só compensa para distribuir a outras pessoas.
 - A janela própria tem perfil separado: as preferências de treino do navegador não passam para ela.
 
+## Notas agudas: decisões e verificação
+- O editor escreve até o Mi7. Antes, os botões e teclas das notas paravam no Si5, o fim da primeira posição. A letra digitada vira a nota mais próxima da anterior, em toda a extensão: depois de Lá5, Dó é o Dó6.
+- A digitação continua só na primeira posição, como decidido. Notas acima dela tocam, aparecem na pauta e, na pista, ficam na corda Mi com "?". A terceira posição depende de aprovação do usuário.
+- Causa principal dos erros de leitura: linhas suplementares e barras de colcheia eram confundidas com linhas da pauta, e o aplicativo entortava uma imagem reta ao tentar aplainá-la. Agora a pauta é seguida pelo conjunto de cinco linhas, sem saltos.
+- São quatro versões por linha, duas em cinza e duas em preto e branco, mais a página inteira. O preto e branco separa melhor as barras de semicolcheia; o cinza preserva imagens pequenas. `VERSAO_LEITOR` 4.
+- Quando nenhuma leitura fecha um compasso, as durações de várias podem se completar; sempre com aviso. Também ficam marcados: altura divergente em linha suplementar, compasso em que nada foi lido e linha sem armadura reconhecida.
+- Medido: 458 de 474 compassos certos nas quatro partituras anteriores (antes, 426), nenhum errado sem marca. A Primavera (35 compassos): 27 na imagem do usuário, contra 18 antes, todos os erros marcados. Detalhes em `experimentos/omr/RESULTADOS.md`.
+- 81 testes do backend, 182 da interface e checagem de tipos. No Chrome, em cópia isolada: enviar A Primavera (37 s), corrigir para Ré♯6 e Mi6, salvar e abrir no treino; testes de importação e de setores repetidos.
+- Corrigida uma falha antiga: uma tercina mal lida, cortada entre dois compassos, interrompia a importação inteira.
+- **Limitações:** trinados, mordentes e outros enfeites não são importados nem editáveis. Nesta imagem, várias cabeças de Si5 estão desenhadas quase sobre a linha do Lá5 e são lidas como Lá5; nas versões simuladas (foto e curva), três desses compassos passaram sem marca em cada uma.
+
 ## Conferência por setores: decisões e verificação
 - Setor é um grupo de até 4 compassos seguidos da mesma linha da foto (`musica/setores.ts`). O setor aberto fica marcado na foto original e ampliado acima da pauta, que mostra só ele. Tocar em outro trecho da foto abre aquele setor.
 - A posição na foto vem da largura de cada compasso na leitura (MusicXML) e do lugar de cada linha (`linhas.json`), levado de volta à foto original mesmo quando ela está torta. É aproximada: a borda pode ficar um pouco fora da barra de compasso.
@@ -88,7 +100,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - **Não verificado:** foto de câmera de verdade e celular real.
 
 ## Leitor de fotos: decisões e verificação
-- A foto é recortada em linhas, e cada uma é lida sozinha em três versões; uma quarta leitura, da página inteira, traz título e andamento. Antes, um erro no começo contaminava a página, e "Violin"/"Vln." virava duas partes, com perda de uma.
+- A foto é recortada em linhas, e cada uma é lida sozinha em quatro versões (eram três até 25/12/2026); outra leitura, da página inteira, traz título e andamento. Antes, um erro no começo contaminava a página, e "Violin"/"Vln." virava duas partes, com perda de uma.
 - Pauta só é aceita onde há cinco linhas igualmente espaçadas. Pautas ligadas, como no piano, seguem o método antigo.
 - Cada linha é relida na clave de Sol. A armadura é decidida por votação entre leituras e linhas vizinhas. Mudança de fórmula é deduzida pela soma das durações. Tudo o que é consertado fica marcado.
 - Um compasso só fica sem marca se duas leituras limpas concordam sem outra leitura limpa contra, ou se três concordam. Vozes ou acordes sobrepostos nunca contam como leitura limpa.

@@ -1,6 +1,6 @@
 /** Desenho da pista em canvas. Recebe tudo pronto; não guarda estado. */
 
-import { nomeAltura } from "../musica/alturas";
+import { MIDI_MAX, midi, nomeAltura } from "../musica/alturas";
 import { CORDAS } from "../musica/digitacao";
 import { type Execucao, type NotaExecucao, indiceEm } from "../musica/execucao";
 import { textoDedo } from "../musica/musicxml";
@@ -106,7 +106,8 @@ export function desenhar(g: CanvasRenderingContext2D, x: Execucao, q: Quadro) {
 
   function desenharNota(ctx: CanvasRenderingContext2D, n: NotaExecucao, ativa: boolean, passou: boolean) {
     const d = n.digitada?.digitacao ?? null;
-    const corda = d ? CORDAS.findIndex((c) => c.id === d.corda) : 0;
+    // Sem digitação: acima da primeira posição, a nota só cabe na corda Mi.
+    const corda = d ? CORDAS.findIndex((c) => c.id === d.corda) : midi(n.altura) > MIDI_MAX ? 3 : 0;
     const cor = d ? COR_CORDA[d.corda] : COR_PROBLEMA;
     const esp = Math.min(faixa * 0.72, q.grande ? 84 : 60);
     const a = pos(n.inicio);

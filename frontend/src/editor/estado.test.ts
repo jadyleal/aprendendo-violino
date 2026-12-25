@@ -23,10 +23,10 @@ const escrita = (e: EstadoEditor) => e.conteudo.compassos.map((c) => c.eventos
 
 test("escreve em sequência, segue a armadura e cria compasso no fim", () => {
   const e = digitar(novo(1, 2), "3 d f a 4 p c");
-  expect(escrita(e)).toEqual(["Ré5:1 Fá♯5:1 Lá5:1 -:0.5 Dó♯5:0.5"]);
+  expect(escrita(e)).toEqual(["Ré5:1 Fá♯5:1 Lá5:1 -:0.5 Dó♯6:0.5"]);
   expect(e.noFim).toBe(true);
   const mais = digitar(e, "2 b");
-  expect(escrita(mais)[1]).toBe("Si4:2 -:2");
+  expect(escrita(mais)[1]).toBe("Si5:2 -:2");
   expect(digitar(mais, "C-z").conteudo).toEqual(e.conteudo);
 });
 
@@ -35,6 +35,14 @@ test("figura escolhida em pausa vale para a próxima nota; em nota, muda a nota"
   expect(escrita(e)[0]).toMatch(/^Lá4:0.5 /);
   e = digitar(e, "arrowleft 3 .");
   expect(escrita(e)[0]).toMatch(/^Lá4:1.5 /);
+});
+
+test("notas acima da primeira posição podem ser escritas e corrigidas", () => {
+  let e = digitar(novo(1, 4), "4 b S-arrowup e");
+  e = digitar(e, "arrowleft arrowleft");
+  while (e.conteudo.compassos[0]!.eventos[0]!.altura!.oitava < 5) e = digitar(e, "S-arrowup");
+  const trocar = (letra: "C" | "D" | "E") => escrita(reduzir(e, { tipo: "trocar", letra }))[0]!.split(":")[0];
+  expect([trocar("C"), trocar("D"), trocar("E")]).toEqual(["Dó♯6", "Ré♯6", "Mi6"]);
 });
 
 test("altura: grau, oitava e acidentes", () => {

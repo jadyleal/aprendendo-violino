@@ -10,6 +10,8 @@ const SINAIS: Record<string, string> = { "-2": "♭♭", "-1": "♭", "0": "", "
 /** Extensão da primeira posição: do Sol solto ao quarto dedo na corda Mi. */
 export const MIDI_MIN = 55;
 export const MIDI_MAX = 83;
+/** Até onde se pode escrever: Mi7, o fim do espelho. Acima de MIDI_MAX não há digitação. */
+const MIDI_ESCRITA_MAX = 100;
 
 export const midi = (a: Altura) => (a.oitava + 1) * 12 + SEMITONS[a.letra] + a.alteracao;
 
@@ -36,12 +38,12 @@ export function moverGrau(a: Altura, passos: number, quintas: number): Altura {
   return { letra, oitava: Math.floor(g / 7), alteracao: alteracaoDaArmadura(letra, quintas) };
 }
 
-/** Altura com essa letra mais próxima da referência, dentro da primeira posição. */
+/** Altura com essa letra mais próxima da referência, em toda a extensão do violino. */
 export function alturaMaisProxima(letra: Letra, quintas: number, referencia: number): Altura {
   const alteracao = alteracaoDaArmadura(letra, quintas);
-  return [3, 4, 5, 6]
+  return [3, 4, 5, 6, 7]
     .map((oitava): Altura => ({ letra, alteracao, oitava }))
-    .filter((a) => midi(a) >= MIDI_MIN && midi(a) <= MIDI_MAX)
+    .filter((a) => midi(a) >= MIDI_MIN && midi(a) <= MIDI_ESCRITA_MAX)
     .reduce((x, y) =>
       Math.abs(midi(y) - referencia) < Math.abs(midi(x) - referencia) ? y : x);
 }

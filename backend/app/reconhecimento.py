@@ -1,6 +1,6 @@
 """Tratamento da imagem e execução do Audiveris em processo separado.
 
-Cada imagem é lida em três versões, e cada linha da pauta, separada das outras: assim
+Cada imagem é lida em quatro versões, e cada linha da pauta, separada das outras: assim
 um engano numa linha (fórmula de compasso, nome do instrumento) não estraga as demais.
 Nenhum ajuste vence sempre (ver experimentos/omr/RESULTADOS.md); quem compara as
 leituras é o motor musical.
@@ -31,7 +31,10 @@ MAX_PIXELS_ENTRADA = 80_000_000
 MAX_PIXELS_AUDIVERIS = 19_000_000
 MAX_XML = 30_000_000
 FORMATOS = ("JPEG", "PNG", "WEBP", "BMP", "TIFF", "GIF")
-VARIANTES = ((20, True), (20, False), (24, True))  # (px entre linhas, nitidez)
+# Px entre linhas, força e raio da nitidez, preto e branco. Sem cinza, barras de colcheia
+# coladas nas linhas da pauta saem melhor; com cinza, as linhas claras de imagens pequenas.
+VARIANTES = ((20, 0.8, 1 / 12, False), (20, 1.6, 1 / 8, True), (24, 1.6, 1 / 8, True),
+             (24, 1.6, 1 / 8, False))
 
 _processos: set[subprocess.Popen] = set()
 _trava = threading.Lock()
@@ -180,16 +183,20 @@ def preparar(imagem: Image.Image) -> tuple[list[np.ndarray], np.ndarray]:
     if espaco is None:
         raise ErroReconhecimento(MSG_SEM_PAUTA)
     versoes = []
-    for alvo, nitidez in VARIANTES:
+    for alvo, forca, raio, _ in VARIANTES:
         fator = min(alvo / espaco, (MAX_PIXELS_AUDIVERIS / img.size) ** 0.5)
-        interpolacao = (cv2.INTER_AREA if fator < 1 else
-                        cv2.INTER_LANCZOS4 if nitidez else cv2.INTER_CUBIC)
-        v = cv2.resize(img, None, fx=fator, fy=fator, interpolation=interpolacao)
-        if nitidez:
-            v = cv2.addWeighted(v, 1.8, cv2.GaussianBlur(v, (0, 0), alvo / 12), -0.8, 0)
+        v = cv2.resize(img, None, fx=fator, fy=fator,
+                       interpolation=cv2.INTER_AREA if fator < 1 else cv2.INTER_LANCZOS4)
+        v = cv2.addWeighted(v, 1 + forca, cv2.GaussianBlur(v, (0, 0), alvo * raio), -forca, 0)
         versoes.append(v)
     escala = np.diag([img.shape[1] / versoes[0].shape[1], img.shape[0] / versoes[0].shape[0], 1.0])
     return versoes, para_original @ escala
+
+
+def _preto_e_branco(img: np.ndarray, espaco: int) -> np.ndarray:
+    """Compara cada ponto com a vizinhança: sombras e papel escuro não viram tinta."""
+    return cv2.adaptiveThreshold(img, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY,
+                                 3 * espaco | 1, 35)
 
 
 # --- Linhas da pauta ----------------------------------------------------------
@@ -203,6 +210,20 @@ def _tracos(img: np.ndarray, espaco: int, comprimento: int) -> np.ndarray:
     return cv2.morphologyEx(media, cv2.MORPH_TOPHAT, np.ones((max(3, espaco * 2 // 3), 1), np.uint8))
 
 
+def _conjunto(img: np.ndarray, espaco: int) -> np.ndarray:
+    """Para cada ponto, a força de uma pauta cuja primeira linha passasse por ele.
+
+    São cinco traços igualmente espaçados, e só cinco: linhas suplementares de notas agudas
+    ou graves, somadas a parte da pauta, também dão cinco, mas deixam outra linha de fora.
+    """
+    folga = max(1, espaco // 8)
+    tracos = cv2.dilate(_tracos(img, espaco, 3 * espaco), np.ones((2 * folga + 1, 1), np.uint8))
+    tracos = cv2.copyMakeBorder(tracos, espaco, espaco, 0, 0, cv2.BORDER_CONSTANT, value=0).astype(np.float32)
+    total = len(img) - 4 * espaco
+    acima, *cinco, abaixo = (tracos[k * espaco: k * espaco + total] for k in range(7))
+    return np.minimum.reduce(cinco) - (acima + abaixo) / 2
+
+
 def localizar_pautas(img: np.ndarray, espaco: int) -> list[tuple[int, int, int, int]]:
     """Retângulo (x, y, largura, altura) das cinco linhas de cada pauta, de cima para baixo.
 
@@ -210,11 +231,10 @@ def localizar_pautas(img: np.ndarray, espaco: int) -> list[tuple[int, int, int, 
     e linhas suplementares não formam esse desenho.
     """
     folga = max(1, espaco // 8)
-    tracos = cv2.dilate(_tracos(img, espaco, 3 * espaco), np.ones((2 * folga + 1, 1), np.uint8))
     altura = 4 * espaco
     if len(img) <= altura:
         return []
-    cinco = np.minimum.reduce([tracos[k * espaco: len(img) - altura + k * espaco] for k in range(5)])
+    cinco = _conjunto(img, espaco)
     fortes = cinco[cinco > 25]
     if not fortes.size:
         return []
@@ -245,14 +265,45 @@ def _unidas(img: np.ndarray, a: tuple, b: tuple, espaco: int) -> bool:
     return bool(faixa.size and faixa.mean(0).max() > 0.9)
 
 
-def _aplainar(tira: np.ndarray, espaco: int) -> np.ndarray:
-    """Endireita a pauta de um papel curvo ou torto, coluna a coluna."""
-    linhas = (_tracos(tira, espaco, 3 * espaco) > 30).astype(np.uint8)
-    peso = linhas.sum(0).astype(np.float64)
-    colunas = np.flatnonzero(peso >= 3)
-    if len(colunas) < 10 * espaco:
+def _aplainar(tira: np.ndarray, topo: int, espaco: int) -> np.ndarray:
+    """Endireita a pauta de um papel curvo ou torto, coluna a coluna.
+
+    Segue o conjunto das cinco linhas pelo caminho mais forte e sem saltos: barras de colcheia e
+    linhas suplementares também são traços, mas ficam a uma linha ou mais de distância.
+    """
+    alto = max(0, topo - 2 * espaco)
+    baixo = min(len(tira) - 4 * espaco, topo + 3 * espaco + 1)
+    trechos = tira.shape[1] // espaco
+    if baixo - alto < espaco or trechos < 10:
         return tira
-    centro = (linhas * np.arange(len(tira))[:, None]).sum(0)[colunas] / peso[colunas]
+    conjunto = _conjunto(tira, espaco)[alto:baixo, :trechos * espaco]
+    forca = cv2.resize(conjunto, (trechos, len(conjunto)), interpolation=cv2.INTER_AREA)
+    minimo = max(25.0, 0.5 * float(np.median(forca.max(0))))
+    # Caminho de maior força da esquerda à direita; cada passo pode subir ou descer pouco.
+    passo = max(2, espaco // 4)
+    alturas = np.arange(len(forca))
+    total, volta = forca[:, 0], []
+    for k in range(1, trechos):
+        opcoes = np.full((2 * passo + 1, len(forca)), -np.inf, np.float32)
+        for d in range(-passo, passo + 1):
+            de = alturas + d
+            vale = (de >= 0) & (de < len(forca))
+            opcoes[d + passo, vale] = total[de[vale]] - abs(d) * minimo / espaco
+        volta.append(np.clip(alturas + opcoes.argmax(0) - passo, 0, len(forca) - 1))
+        total = opcoes.max(0) + forca[:, k]
+    caminho = [int(total.argmax())]
+    for origem in reversed(volta):
+        caminho.append(int(origem[caminho[-1]]))
+    colunas, centro = [], []
+    for k, y in enumerate(reversed(caminho)):
+        de = max(0, y - passo)
+        perto = forca[de: y + passo + 1, k]
+        if perto.max() > minimo:
+            peso = np.where(perto >= 0.8 * perto.max(), perto, 0)
+            colunas.append((k + 0.5) * espaco)
+            centro.append(de + float((peso * np.arange(len(peso))).sum() / peso.sum()))
+    if len(colunas) < 10:
+        return tira
     curva = np.polyfit(colunas, centro, 2)
     dentro = np.clip(np.arange(tira.shape[1]), colunas[0], colunas[-1])
     y = np.polyval(curva, dentro)
@@ -306,7 +357,7 @@ def separar_linhas(img: np.ndarray, espaco: int) -> list[Tira]:
                     else (y + h + pautas[i + 1][1]) // 2)
         # Começa junto com a pauta: a clave entra inteira e o nome do instrumento fica de fora.
         esquerda = max(0, x - espaco // 2)
-        cortada = _aplainar(img[alto:baixo, esquerda: x + w + espaco // 2], espaco)
+        cortada = _aplainar(img[alto:baixo, esquerda: x + w + espaco // 2], y - alto, espaco)
         tira = _alargar(cortada, slice(y - alto, y - alto + h), espaco)
         largura = tira.shape[1] + 12 * espaco
         sobra = cortada.shape[1] - (x - esquerda + w)
@@ -427,7 +478,7 @@ def _guardar_linhas(pasta: Path, tiras: list[Tira], para_original: np.ndarray, e
 
 
 def reconhecer(dados: bytes, pasta: Path) -> list[str]:
-    """Leituras da página: por linhas, em três versões, e uma da página inteira.
+    """Leituras da página: por linhas, em quatro versões, e uma da página inteira.
 
     A da página inteira traz título, compositor e andamento, e é a única quando as
     pautas formam sistemas, como no piano.
@@ -437,11 +488,16 @@ def reconhecer(dados: bytes, pasta: Path) -> list[str]:
         raise ErroReconhecimento("O reconhecimento não está instalado neste computador.")
     versoes, para_original = preparar(abrir_imagem(dados))
     # A escala pode ter ficado menor que a pedida, por causa do limite de pixels.
-    espacos = [round(espaco_da_pauta(v) or alvo) for v, (alvo, _) in zip(versoes, VARIANTES)]
+    espacos = [round(espaco_da_pauta(v) or alvo) for v, (alvo, *_) in zip(versoes, VARIANTES)]
     tiras = [separar_linhas(v, e) for v, e in zip(versoes, espacos)]
     por_linhas = bool(tiras[0]) and len({len(x) for x in tiras}) == 1
     _guardar_linhas(pasta, tiras[0] if por_linhas else [], para_original, espacos[0])
-    trabalhos = [*([t.imagem for t in x] for x in tiras), [versoes[0]]] if por_linhas else [[v] for v in versoes]
+    # As pautas são localizadas em cinza; só o que vai para a leitura vira preto e branco.
+    paginas = [[t.imagem for t in x] for x in tiras] if por_linhas else [[v] for v in versoes]
+    trabalhos = [[_preto_e_branco(v, e) for v in x] if variante[3] else x
+                 for x, e, variante in zip(paginas, espacos, VARIANTES)]
+    if por_linhas:
+        trabalhos.append([versoes[0]])
     simultaneos = max(1, min(len(trabalhos), (os.cpu_count() or 2) // 2))
     with ThreadPoolExecutor(simultaneos) as grupo:
         lidos = list(grupo.map(

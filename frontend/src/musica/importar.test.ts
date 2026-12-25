@@ -180,7 +180,7 @@ const linhaDe = (atributos: string, ...compassos: string[]) =>
 const armadura = (n: number) => `<key><fifths>${n}</fifths></key>`;
 const DUAS = linha("C5 half, D5 half");
 
-test.each(Object.entries(porLinha))("partitura de 88 compassos: %s", (_, a) => {
+test.each(Object.entries(porLinha))("partitura lida linha por linha: %s", (_, a) => {
   const r = foto(...a.leituras);
   const lidos = r.conteudo.compassos.map((c) => escrever([c]));
   // Alinha pela maior sequência comum: um compasso a mais não desloca os seguintes.
@@ -191,7 +191,7 @@ test.each(Object.entries(porLinha))("partitura de 88 compassos: %s", (_, a) => {
       : Math.max(tabela.at(-1)![j + 1]!, nova[j]!)));
     tabela.push(nova);
   }
-  expect(tabela.at(-1)!.at(-1)).toBeGreaterThanOrEqual(80);
+  expect(tabela.at(-1)!.at(-1)).toBeGreaterThanOrEqual(a.minimo);
   const marcados = new Set(r.avisos.map((x) => x.compasso));
   const semAviso: number[] = [];
   for (let i = a.gabarito.length, j = lidos.length; j > 0;) {
@@ -200,6 +200,71 @@ test.each(Object.entries(porLinha))("partitura de 88 compassos: %s", (_, a) => {
     else if (!marcados.has(--j)) semAviso.push(j + 1);
   }
   expect(semAviso).toEqual([]);
+});
+
+test("durações de leituras diferentes se completam, sempre com aviso", () => {
+  const ruim = (s: string) => porLinhas(linhaDe("", CHEIO, linha(s)), linhaDe("", CHEIO));
+  // Nenhuma soma quatro tempos; a mais votada em cada figura soma.
+  const r = foto(ruim("C5 half, D5 quarter, E5 half"), ruim("C5 quarter, D5 quarter, E5 half, "
+    .slice(0, -2).replace("C5 quarter", "C5 half")), ruim("C5 half, D5 half, E5 quarter"));
+  expect(notas(r.conteudo)[1]).toBe("C5:2 D5:1 E5:1");
+  expect(doCompasso(r, 1).join()).toContain("Juntei as durações");
+});
+
+test("semicolcheias que perderam os traços dividem o tempo que sobra, com aviso", () => {
+  const ruim = (s: string) => porLinhas(linhaDe("", CHEIO, linha(s)), linhaDe("", CHEIO));
+  const semTraco = "E5 quarter, p quarter, B5 quarter, B5 quarter, E6 quarter, B5 quarter, C6 quarter";
+  const r = foto(ruim(semTraco), ruim(semTraco),
+    ruim("E5 quarter, p quarter, B5 quarter, B5 eighth, E6 eighth, B5 eighth, C6 eighth"));
+  expect(notas(r.conteudo)[1]).toBe("E5:1 p:1 B5:1 B5:0.25 E6:0.25 B5:0.25 C6:0.25");
+  expect(doCompasso(r, 1).join()).toContain("Juntei as durações");
+});
+
+test("nenhuma leitura ruim derruba a importação, e todo compasso fica completo", () => {
+  let semente = 7;
+  const sorte = (n: number) => (semente = (semente * 48271) % 2147483647) % n;
+  const tres = "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>";
+  const figuras = [["quarter", 12], ["eighth", 6], ["16th", 3], ["half", 24], ["whole", 48]] as const;
+  const compasso = () => Array.from({ length: sorte(14) }, () => {
+    const [tipo, d] = figuras[sorte(figuras.length)]!;
+    const [ponto, terco] = [sorte(5) === 0, sorte(3) === 0];
+    const som = sorte(5) ? `<pitch><step>${"CDEFGAB"[sorte(7)]}</step><octave>${4 + sorte(3)}</octave></pitch>` : "<rest/>";
+    return `<note>${sorte(12) ? "" : "<chord/>"}${som}<duration>${Math.round(terco ? (d * 2) / 3 : ponto ? d * 1.5 : d)}</duration>`
+      + `<voice>${sorte(9) ? 1 : 2}</voice><type>${tipo}</type>${!terco && ponto ? "<dot/>" : ""}${terco ? tres : ""}</note>`
+      + (sorte(15) ? "" : `<backup><duration>${sorte(20)}</duration></backup>`);
+  }).join("");
+  const pagina = () => porLinhas(...[0, 1, 2].map(() => linhaDe("",
+    `<attributes><divisions>12</divisions></attributes>${CHEIO.replaceAll("<duration>4", "<duration>12")}`,
+    ...Array.from({ length: 2 + sorte(3) }, compasso))));
+  for (let k = 0; k < 150; k++)
+    for (const [i, c] of foto(pagina(), pagina(), pagina()).conteudo.compassos.entries()) {
+      const total = c.eventos.reduce((s, e) => s + e.duracao, 0);
+      if (total !== c.duracao) throw new Error(`rodada ${k}, compasso ${i}: ${total} de ${c.duracao}`);
+    }
+});
+
+test("nota repetida em duas vozes é uma melodia só", () => {
+  const voltar = "<backup><duration>8</duration></backup>";
+  const m = linha("C5 quarter, D5 quarter, E5 quarter") + voltar
+    + linha("D5 quarter, E5 quarter, F5 quarter").replaceAll("<voice>1", "<voice>2");
+  const r = foto(xml(QUATRO + CHEIO, m));
+  expect(notas(r.conteudo)[1]).toBe("C5:1 D5:1 E5:1 F5:1");
+  expect(doCompasso(r, 1)).not.toEqual([]);
+});
+
+test("altura em linha suplementar só passa sem aviso se todas concordam", () => {
+  const com = (n: string) => porLinhas(linhaDe("", linha(`${n} half, G4 half`)));
+  const r = foto(com("A5"), com("A5"), com("A5"), com("B5"));
+  expect(notas(r.conteudo)[0]).toBe("A5:2 G4:2");
+  expect(doCompasso(r, 0).join()).toContain("outra altura");
+});
+
+test("compasso em que nada foi lido e linha sem armadura ficam marcados", () => {
+  const lido = porLinhas(linhaDe(armadura(4), CHEIO, ""), linhaDe("", CHEIO));
+  const r = foto(lido, lido, lido);
+  expect(doCompasso(r, 1).join()).toContain("Nada foi reconhecido");
+  expect(r.conteudo.compassos.at(-1)!.quintas).toBe(4);
+  expect(doCompasso(r, 2).join()).toContain("não foi lida");
 });
 
 test("clave trocada em uma linha é relida em Sol, sem perder a armadura", () => {
@@ -216,7 +281,7 @@ test("armadura diferente em uma linha só é erro; a que continua vale", () => {
   const r = foto(lido, lido, lido);
   expect(r.conteudo.compassos.map((c) => c.quintas)).toEqual([0, 0, 0, 0, 0, 0, 2, 2, 2, 2]);
   expect(doCompasso(r, 2).join()).toContain("Mantive a anterior");
-  expect(doCompasso(r, 5).join()).toContain("armadura muda por aqui");
+  expect(doCompasso(r, 5).join()).toContain("armadura muda nesta linha");
 });
 
 test("mudança de fórmula aparece pela soma das durações, com aviso", () => {

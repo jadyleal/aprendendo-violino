@@ -23,7 +23,7 @@ MAX_PAGINAS = 20
 MAX_BYTES = 40_000_000
 MAX_LADO_VISUALIZACAO = 2200
 #: Muda quando o leitor de fotos melhora: o que foi lido antes pode ser lido de novo.
-VERSAO_LEITOR = 3
+VERSAO_LEITOR = 4
 
 log = logging.getLogger("uvicorn.error")
 
