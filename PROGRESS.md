@@ -21,6 +21,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | Conferência por setores, com destaque na foto, e menu da nota (pedido do usuário) | Implementada; aguardando avaliação do usuário |
 | Notas agudas: escrita acima do Si5 e leitura de partituras como A Primavera (pedido em 25/12/2026) | Implementada; aguardando avaliação do usuário |
 | Dedo e posição para notas acima do Si5, com prioridade à primeira posição (pedido em 25/12/2026) | Implementada; aguardando avaliação do usuário |
+| 7. Gravação com avaliação, pêndulo, atalhos e fundo de espaço (pedido em 25/12/2026) | Implementada; falta validar com violino real |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -150,6 +151,15 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
 - Sem PDF e sem manuscritos. Um erro repetido em duas leituras limpas, em compasso que fecha, pode passar sem aviso.
 
+## Etapa 7: gravação e avaliação
+- `afinador.ts` acha a altura, `avaliacao.ts` julga e `gravacao.ts` guarda o som: os três são puros e testados sem microfone. `microfone.ts` captura por AudioWorklet no mesmo relógio do treino; `Transporte.passagens` diz que trecho da música soava em cada instante.
+- Nada é enviado nem salvo: a gravação vive na tela, com opção de baixar o `.wav`. Limite de 15 minutos; as pausas não são gravadas.
+- Atalhos: Espaço, R, < e > (também vírgula e ponto), G. Depois de um clique, o foco sai do botão para Espaço sempre pausar.
+- Fundo: estrelas desenhadas uma vez e movidas só por CSS. "Reduzir brilho e animações" para o fundo e o pêndulo (ficam as luzes dos tempos).
+- **Verificado:** altura com erro menor que 5 centésimos em som sintético; no Chrome, com a saída do aplicativo ligada à entrada, 26 de 26 notas certas, 6 de 6 erros plantados achados, 0 certas em silêncio; pausa, recomeço e permissão negada.
+- **Não verificado:** violino e microfone de verdade. As tolerâncias (30 centésimos, 0,12 s, volume mínimo) podem precisar de ajuste.
+- **Limitações:** no celular o navegador só libera o microfone em HTTPS, que não existe aqui; não separa notas repetidas; não avalia cordas duplas, arco nem timbre; outra voz ou música no ambiente atrapalha.
+
 ## Verificado na etapa 3
 - 50 testes da interface e do motor, entre eles: 1000 repetições sem deriva, compassos simples e compostos, anacruse, mudança de andamento, prolongamento, pausa e troca de velocidade.
 - No Chrome, música inteira a 150%: notas exatamente na grade do andamento; o texto da nota troca em até 35 ms após o som, sem piorar com o tempo.
@@ -187,4 +197,5 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 
 ## Próximos passos
 1. Usuário: experimentar a conferência por setores, o leitor novo e a etapa 6; se possível, importar uma foto de papel tirada com o celular e ouvir o som nele.
-2. A primeira versão termina aqui. Itens do futuro (microfone, avaliação, PDF, repetições) dependem de novo pedido.
+2. Usuário: gravar com o violino e dizer onde a avaliação discorda do que tocou.
+3. Itens do futuro (microfone no celular, histórico de acertos, PDF, repetições) dependem de novo pedido.

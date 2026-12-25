@@ -15,5 +15,7 @@ Aplicação pessoal de aprendizado de violino inspirada em jogos musicais. Compu
 - Biblioteca, favoritos, retomada e histórico de prática.
 - Excluir músicas, com confirmação. Cópia de segurança e restauração em um arquivo.
 - Teoria musical dedicada e explicações contextuais: notas, escalas, compassos, tonalidades, ritmos e leitura.
+- Gravação pelo microfone no treino, com avaliação de cada nota (altura e entrada) e comparação com a partitura (pedido do usuário em 25/12/2026).
+- Metrônomo desenhado, atalhos de teclado e fundo animado de espaço, com opção de reduzir animações.
 ## Futuro
-Reconhecimento pelo microfone para avaliar execução; transcrição de gravações; eventual suporte multiusuário. Não implementar agora. Não atribuir acertos sem medir execução.
+Avaliação no passo a passo; histórico de acertos; microfone no celular (exige HTTPS); transcrição de gravações; eventual suporte multiusuário. Não implementar agora. Não atribuir acertos sem medir execução.

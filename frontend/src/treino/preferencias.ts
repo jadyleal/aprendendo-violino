@@ -1,6 +1,6 @@
 /** Preferências de treino. Ficam em cada aparelho: volume e tela variam entre eles. */
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const CHAVE = "violino.treino";
 
@@ -18,6 +18,9 @@ const PADRAO = {
   orientacao: "automatica" as "automatica" | "horizontal" | "vertical",
   elementosGrandes: false,
   reduzirEfeitos: false,
+  pendulo: true,
+  /** Com fones, a melodia pode tocar durante a gravação sem entrar no microfone. */
+  fones: false,
 };
 export type Preferencias = typeof PADRAO;
 
@@ -52,14 +55,22 @@ export function lerPreferencias(texto: string | null): Preferencias {
   return p as Preferencias;
 }
 
+/** Para o fundo animado, que fica fora da tela de treino. */
+export function aplicarCalma(p: Preferencias) {
+  document.documentElement.toggleAttribute("data-calmo", p.reduzirEfeitos);
+}
+
+export function preferenciasSalvas(): Preferencias {
+  try {
+    return lerPreferencias(localStorage.getItem(CHAVE));
+  } catch {
+    return lerPreferencias(null);
+  }
+}
+
 export function usePreferencias() {
-  const [preferencias, setPreferencias] = useState(() => {
-    try {
-      return lerPreferencias(localStorage.getItem(CHAVE));
-    } catch {
-      return lerPreferencias(null);
-    }
-  });
+  const [preferencias, setPreferencias] = useState(preferenciasSalvas);
+  useEffect(() => aplicarCalma(preferencias), [preferencias]);
   const mudar = useCallback((m: Partial<Preferencias>) => setPreferencias((p) => {
     const novo = { ...p, ...m };
     try {

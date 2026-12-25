@@ -100,12 +100,19 @@ export function useTreino(execucao: Execucao, p: Preferencias, loop: Trecho | nu
     sincronizar();
   }, [sincronizar]);
 
-  const alternar = useCallback(async () => {
-    if (transporte.current.tocando) return pausar();
-    if (!(await ligarSom())) return;
+  const tocar = useCallback(async () => {
+    if (transporte.current.tocando || !(await ligarSom())) return;
     transporte.current.tocar(p.contagem);
     sincronizar();
-  }, [ligarSom, p.contagem, pausar, sincronizar]);
+  }, [ligarSom, p.contagem, sincronizar]);
+
+  const alternar = useCallback(async () => {
+    if (transporte.current.tocando) return pausar();
+    await tocar();
+  }, [pausar, tocar]);
+
+  /** Som já ligado, para a gravação usar o mesmo relógio; nulo se o navegador não deixou. */
+  const obterSom = useCallback(async () => (await ligarSom()) ? saida.current.som : null, [ligarSom]);
 
   const irPara = useCallback((tempo: number) => {
     transporte.current.irPara(tempo);
@@ -142,8 +149,11 @@ export function useTreino(execucao: Execucao, p: Preferencias, loop: Trecho | nu
     const distancia = pos.tempo - deslize.current;
     deslize.current = !passo || p.reduzirEfeitos || Math.abs(distancia) < 0.002
       ? pos.tempo : deslize.current + distancia * 0.25;
-    return { tempo: deslize.current, contagem: pos.contagem, real: pos.tempo };
+    return { tempo: deslize.current, contagem: pos.contagem, fase: pos.fase, real: pos.tempo };
   }, [passo, p.reduzirEfeitos]);
 
-  return { tocando, evento, erroSom, alternar, pausar, irPara, passar, lerPosicao };
+  return {
+    tocando, evento, erroSom, alternar, tocar, pausar, irPara, passar, lerPosicao, obterSom,
+    transporte: transporte.current,
+  };
 }

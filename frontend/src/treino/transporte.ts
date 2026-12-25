@@ -18,11 +18,16 @@ export interface Saida {
 
 export interface Trecho { inicio: number; fim: number }
 
+/** Pedaço da música tocado sem interrupção: s0 soou em t0 e assim por diante, até t1. */
+export interface Passagem { t0: number; t1: number; s0: number; velocidade: number }
+
 export interface Posicao {
   /** Segundos no andamento escrito. */
   tempo: number;
   /** Tempo da contagem inicial (1, 2, 3…) ou nulo. */
   contagem: number | null;
+  /** Durante a contagem, quanto já passou do tempo atual, de 0 a 1. */
+  fase: number;
   terminou: boolean;
 }
 
@@ -48,6 +53,8 @@ export class Transporte {
   private loop: Trecho | null = null;
   private parado = 0;
   tocando = false;
+  /** O que já tocou desde a última limpeza, para situar uma gravação na música. */
+  passagens: Passagem[] = [];
 
   constructor(private execucao: Execucao, private saida: Saida) {}
 
@@ -65,6 +72,9 @@ export class Transporte {
     if (!this.tocando) return;
     this.parado = this.posicao().tempo;
     this.tocando = false;
+    const agora = this.saida.agora();
+    this.passagens = this.passagens.filter((p) => p.t0 < agora)
+      .map((p) => ({ ...p, t1: Math.min(p.t1, agora) }));
     this.faixas = [];
     this.saida.silenciar();
   }
@@ -101,8 +111,10 @@ export class Transporte {
     const { notas, pulsos, duracao } = this.execucao;
     const s1 = this.loop?.fim ?? duracao;
     const primeiro = pulsos.findIndex((p) => p.tempo >= s0 - EPS);
+    const t1 = t0 + (s1 - s0) / this.velocidade;
+    this.passagens.push({ t0, t1, s0, velocidade: this.velocidade });
     return {
-      t0, t1: t0 + (s1 - s0) / this.velocidade, s0, s1, contagem: null,
+      t0, t1, s0, s1, contagem: null,
       // Inclui a nota que já estava soando em s0.
       proximaNota: Math.max(0, indiceEm(notas, s0)),
       proximoPulso: primeiro < 0 ? pulsos.length : primeiro,
@@ -171,17 +183,17 @@ export class Transporte {
   /** O que está sendo ouvido neste instante. */
   posicao(): Posicao {
     if (!this.tocando || !this.faixas.length)
-      return { tempo: this.parado, contagem: null, terminou: false };
+      return { tempo: this.parado, contagem: null, fase: 0, terminou: false };
     const t = this.saida.agora() - this.saida.latencia();
     const f = this.faixas.find((x) => t < x.t1) ?? this.faixas.at(-1)!;
     const decorrido = Math.max(0, t - f.t0);
-    if (f.contagem)
-      return {
-        tempo: f.s0, terminou: false,
-        contagem: Math.min(f.contagem.total, Math.floor(decorrido / f.contagem.pulso + EPS) + 1),
-      };
+    if (f.contagem) {
+      const tempos = decorrido / f.contagem.pulso + EPS;
+      const contagem = Math.min(f.contagem.total, Math.floor(tempos) + 1);
+      return { tempo: f.s0, terminou: false, contagem, fase: Math.min(1, tempos - contagem + 1) };
+    }
     return {
-      tempo: Math.min(f.s1, f.s0 + decorrido * this.velocidade), contagem: null,
+      tempo: Math.min(f.s1, f.s0 + decorrido * this.velocidade), contagem: null, fase: 0,
       terminou: !this.loop && t >= f.t1,
     };
   }

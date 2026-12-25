@@ -5,6 +5,8 @@ import { CORDAS } from "../musica/digitacao";
 import { type Execucao, type NotaExecucao, indiceEm } from "../musica/execucao";
 import { textoDedo } from "../musica/musicxml";
 import { COR_CORDA, COR_PROBLEMA } from "../componentes/Pauta";
+import type { Veredito } from "./avaliacao";
+import { SITUACOES } from "./ResultadoGravacao";
 import type { Trecho } from "./transporte";
 
 export interface Quadro {
@@ -16,6 +18,8 @@ export interface Quadro {
   grande: boolean;
   efeitos: boolean;
   loop: Trecho | null;
+  /** O que a gravação achou de cada nota. */
+  notas: ReadonlyMap<number, Veredito> | null;
   /** Nota em destaque no passo a passo. */
   atual: number | null;
 }
@@ -24,6 +28,7 @@ const FONTE = '"Segoe UI", system-ui, sans-serif';
 /** Posição da linha de execução, a partir de onde as notas saem. */
 const LINHA_HORIZONTAL = 0.2;
 const LINHA_VERTICAL = 0.22;
+const DURACAO_ONDA = 0.45;
 /** Espaço do nome da corda, que o texto das notas não invade. */
 const ROTULO_HORIZONTAL = 60;
 const ROTULO_VERTICAL = 36;
@@ -70,6 +75,17 @@ export function desenhar(g: CanvasRenderingContext2D, x: Execucao, q: Quadro) {
   CORDAS.forEach((c, k) => {
     const centro = margem + faixa * (faixaDaCorda(k, vertical) + 0.5);
     const espessura = 4 - k * 0.8;
+    if (q.efeitos) {
+      // Um facho de luz em volta de cada corda.
+      const [x0, y0, w, h] = ret(0, centro - faixa / 2, extensao, faixa);
+      const luz = vertical ? g.createLinearGradient(x0, 0, x0 + w, 0) : g.createLinearGradient(0, y0, 0, y0 + h);
+      luz.addColorStop(0, "transparent");
+      luz.addColorStop(0.5, COR_CORDA[c.id]);
+      luz.addColorStop(1, "transparent");
+      g.globalAlpha = 0.1;
+      g.fillStyle = luz;
+      g.fillRect(x0, y0, w, h);
+    }
     g.globalAlpha = 0.55;
     g.fillStyle = COR_CORDA[c.id];
     g.fillRect(...ret(0, centro - espessura / 2, extensao, espessura));
@@ -101,10 +117,13 @@ export function desenhar(g: CanvasRenderingContext2D, x: Execucao, q: Quadro) {
     if (pos(n.fim) < 0) continue;
     const ativa = q.contagem === null
       && (q.atual !== null ? q.atual === k : n.inicio <= q.tempo + 1e-6 && n.fim > q.tempo);
-    desenharNota(g, n, ativa, n.fim <= q.tempo && !ativa);
+    desenharNota(g, n, ativa, n.fim <= q.tempo && !ativa, q.notas?.get(k) ?? null);
   }
 
-  function desenharNota(ctx: CanvasRenderingContext2D, n: NotaExecucao, ativa: boolean, passou: boolean) {
+  function desenharNota(
+    ctx: CanvasRenderingContext2D, n: NotaExecucao, ativa: boolean, passou: boolean, veredito: Veredito | null,
+  ) {
+    const julgada = passou && veredito ? SITUACOES[veredito.situacao] : null;
     const d = n.digitada?.digitacao ?? null;
     // Sem digitação: a nota aguda demais fica na corda Mi; a grave demais, na Sol.
     const corda = d ? CORDAS.findIndex((c) => c.id === d.corda) : midi(n.altura) > MIDI_MAX ? 3 : 0;
@@ -115,7 +134,7 @@ export function desenhar(g: CanvasRenderingContext2D, x: Execucao, q: Quadro) {
     const b = margem + faixa * (faixaDaCorda(corda, vertical) + 0.5) - esp / 2;
     const r = ret(a, b, tam, esp);
     ctx.save();
-    ctx.globalAlpha = passou ? 0.3 : 1;
+    ctx.globalAlpha = julgada ? 0.85 : passou ? 0.3 : 1;
     if (q.efeitos && !passou) {
       ctx.shadowColor = cor;
       ctx.shadowBlur = ativa ? 28 : 10;
@@ -126,15 +145,33 @@ export function desenhar(g: CanvasRenderingContext2D, x: Execucao, q: Quadro) {
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = ativa ? "#ffffff" : cor;
+    ctx.strokeStyle = ativa ? "#ffffff" : julgada?.cor ?? cor;
     ctx.stroke();
+    if (ativa && q.efeitos && q.atual === null) {
+      // Onda que sai da linha quando a nota chega.
+      const idade = (q.tempo - n.inicio) / DURACAO_ONDA;
+      if (idade >= 0 && idade < 1) {
+        const [cx, cy] = vertical ? [b + esp / 2, extensao - linha] : [linha, b + esp / 2];
+        ctx.save();
+        ctx.globalAlpha = 1 - idade;
+        ctx.strokeStyle = cor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, esp * (0.4 + idade * 0.6), 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.roundRect(...r, Math.min(10, tam / 2));
+      }
+    }
     ctx.clip();
 
     // O texto fica no começo da nota e permanece visível enquanto ela passa da linha.
     ctx.fillStyle = ativa ? "#04060f" : "#ffffff";
-    const dedo = n.digitada ? textoDedo(n.digitada) : "?";
+    const dedo = julgada ? julgada.sinal : n.digitada ? textoDedo(n.digitada) : "?";
+    if (julgada) ctx.fillStyle = julgada.cor;
     const corpo = Math.min(esp * 0.62, q.grande ? 40 : 30);
-    const posicao = d && d.posicao > 1 ? `${d.posicao}ª` : "";
+    const posicao = !julgada && d && d.posicao > 1 ? `${d.posicao}ª` : "";
     const corpoPosicao = q.grande ? 17 : 13;
     const reservado = vertical ? ROTULO_VERTICAL : ROTULO_HORIZONTAL;
     const visivel = Math.min(Math.max(0, reservado - a), Math.max(0, tam - corpo * 1.5));

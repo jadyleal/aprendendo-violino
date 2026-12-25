@@ -4,6 +4,7 @@ import { SILENCIO, alternarLigadura, colocar, criarConteudo } from "../musica/ed
 import { type NivelPulso, criarExecucao, criarMapa, indiceEm } from "../musica/execucao";
 import type { Altura, Conteudo } from "../musica/tipos";
 import { transpor } from "../musica/transposicao";
+import { batidaEm, listarTempos } from "./batida";
 import { lerPreferencias } from "./preferencias";
 import { type Saida, Transporte } from "./transporte";
 
@@ -199,4 +200,41 @@ test("preferências inválidas voltam ao padrão", () => {
   expect(p).toMatchObject({ velocidade: 100, a4: 442, modo: "continuo", metronomo: true });
   expect(p).not.toHaveProperty("extra");
   expect(lerPreferencias("{quebrado").velocidade).toBe(100);
+});
+
+describe("metrônomo desenhado e passagens", () => {
+  test("cada tempo do compasso, com contagem e fase", () => {
+    const x = executar(seminimas());
+    const tempos = listarTempos(x);
+    expect(tempos).toHaveLength(8);
+    expect(batidaEm(x, tempos, { tempo: 5.25, contagem: null, fase: 0 }))
+      .toEqual({ indice: 1, total: 4, fase: 0.25 });
+    expect(batidaEm(x, tempos, { tempo: 0, contagem: 3, fase: 0.5 }))
+      .toEqual({ indice: 2, total: 4, fase: 0.5 });
+  });
+  test("em 6/8 o pêndulo marca dois tempos", () => {
+    expect(listarTempos(executar(musica(6, 8, 1))).map((t) => t.indice)).toEqual([0, 1]);
+  });
+  test("a contagem informa a fração do tempo", () => {
+    const { s, t } = iniciar(seminimas(), true);
+    correr(t, s, 1.58);
+    expect(t.posicao().contagem).toBe(2);
+    expect(t.posicao().fase).toBeCloseTo(0.5, 1);
+  });
+  test("passagens situam o que tocou, com pausa, salto e velocidade", () => {
+    const { s, t, t0 } = iniciar();
+    correr(t, s, 2.08);
+    t.pausar();
+    s.t += 10;
+    t.definirVelocidade(0.5);
+    t.irPara(4);
+    t.tocar(false);
+    correr(t, s, 1);
+    expect(t.passagens).toHaveLength(2);
+    expect(t.passagens[0]).toMatchObject({ s0: 0, velocidade: 1 });
+    expect(t.passagens[0]!.t0).toBeCloseTo(t0);
+    expect(t.passagens[0]!.t1).toBeCloseTo(102.08);
+    expect(t.passagens[1]).toMatchObject({ s0: 4, velocidade: 0.5 });
+    expect(t.passagens[1]!.t0).toBeCloseTo(112.16);
+  });
 });

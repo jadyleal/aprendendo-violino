@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type EstadoAcesso, verAcesso } from "./api";
 import { Biblioteca } from "./telas/Biblioteca";
+import { Universo } from "./componentes/Universo";
 import { useRota, useTitulo } from "./rota";
 import { EntradaPin } from "./telas/EntradaPin";
 import { Importar } from "./telas/Importar";
@@ -40,6 +41,7 @@ export function App() {
 
   return (
     <>
+      <Universo />
       <button type="button" className="pular" onClick={() => principal.current?.focus()}>
         Pular para o conteúdo
       </button>

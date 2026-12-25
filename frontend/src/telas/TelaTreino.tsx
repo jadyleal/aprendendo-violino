@@ -2,14 +2,19 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { lerRetomada } from "../api";
 import { CampoNumero } from "../componentes/CampoNumero";
 import { Pauta } from "../componentes/Pauta";
-import { nomeAltura } from "../musica/alturas";
+import { nomeAltura, nomeDoMidi } from "../musica/alturas";
 import { descreverDigitacao, digitar } from "../musica/digitacao";
 import { criarExecucao, indiceEm } from "../musica/execucao";
 import type { Partitura } from "../musica/tipos";
 import { useMidia } from "../midia";
+import { Pendulo } from "../treino/Pendulo";
 import { Pista } from "../treino/Pista";
+import { ResultadoGravacao } from "../treino/ResultadoGravacao";
+import { batidaEm, listarTempos } from "../treino/batida";
+import { microfoneDisponivel } from "../treino/microfone";
 import { type Preferencias, usePreferencias } from "../treino/preferencias";
 import { useSessao } from "../treino/sessao";
+import { useGravacao } from "../treino/useGravacao";
 import { useTreino } from "../treino/useTreino";
 
 const RETRATO = "(orientation: portrait) and (max-width: 700px)";
@@ -30,6 +35,14 @@ export function TelaTreino({ partitura, tom }: {
     inicio: execucao.compassos[de - 1]!.inicio, fim: execucao.compassos[ate - 1]!.fim,
   } : null, [repetir, de, ate, execucao]);
   const t = useTreino(execucao, p, loop);
+  const gravacao = useGravacao(execucao, t, p, repetir);
+  const gravando = gravacao.estado === "gravando";
+  const { avaliacao, iniciar: iniciarGravacao, terminar: terminarGravacao, regravar } = gravacao;
+  const marcas = useMemo(() => new Map([...avaliacao?.notas ?? []].map(([k, v]) => {
+    const { c, i } = execucao.notas[k]!;
+    return [`${c}/${i}`, v.situacao] as const;
+  })), [avaliacao, execucao]);
+  const tempos = useMemo(() => listarTempos(execucao), [execucao]);
   const retrato = useMidia(RETRATO);
   const vertical = p.orientacao === "automatica" ? retrato : p.orientacao === "vertical";
   const passo = p.modo === "passo";
@@ -82,29 +95,45 @@ export function TelaTreino({ partitura, tom }: {
   const recomecar = useCallback(() => {
     mexeu.current = true;
     setRetomado(null);
-    irPara(loop?.inicio ?? 0);
-  }, [irPara, loop]);
+    if (gravando) void regravar(loop?.inicio ?? 0);
+    else irPara(loop?.inicio ?? 0);
+  }, [gravando, irPara, loop, regravar]);
+  const gravar = useCallback(() => {
+    if (passo) return;
+    void (gravando ? terminarGravacao() : iniciarGravacao());
+  }, [gravando, iniciarGravacao, passo, terminarGravacao]);
 
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const alvo = e.target as HTMLElement;
-      if (alvo.closest?.("input, select, textarea")) return;
-      // Espaço em um botão com foco já o aciona.
-      if (e.key === " " && alvo.closest?.("button, a, summary")) return;
+      if (alvo.closest?.("select, textarea, input:not([type=checkbox], [type=range])")) return;
+      // Espaço em um botão ou caixa com foco já o aciona; as setas movem o controle deslizante.
+      if (e.key === " " && alvo.closest?.("button, a, summary, input, audio")) return;
+      if (alvo.closest?.("input[type=range], audio") && /^(Arrow|Home)/.test(e.key)) return;
       const acao = {
         " ": principal, ArrowRight: () => avancar(1), ArrowLeft: () => avancar(-1), Home: recomecar,
-      }[e.key];
+        r: recomecar, g: gravar,
+        // Com ou sem Shift: no teclado, < e > ficam sobre a vírgula e o ponto.
+        "<": () => pularCompasso(-1), ",": () => pularCompasso(-1),
+        ">": () => pularCompasso(1), ".": () => pularCompasso(1),
+      }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (!acao) return;
+      if (e.repeat && [" ", "r", "g"].includes(e.key.toLowerCase())) return e.preventDefault();
       e.preventDefault();
       acao();
     }
     addEventListener("keydown", aoTeclar);
     return () => removeEventListener("keydown", aoTeclar);
-  }, [principal, avancar, recomecar]);
+  }, [principal, avancar, recomecar, gravar, pularCompasso]);
 
   return (
-    <div className="treino">
+    // Depois de um clique, o foco sai do botão: assim, Espaço sempre pausa e continua.
+    <div className="treino" onClick={(e) => {
+      const foco = document.activeElement;
+      if (e.detail > 0 && foco instanceof HTMLElement && foco.matches("button, input[type=checkbox], input[type=range]"))
+        foco.blur();
+    }}>
       <nav><a href={`#/partitura/${partitura.id}`}>← {partitura.titulo}</a></nav>
       <h1 className="so-leitor">Treino: {partitura.titulo}</h1>
 
@@ -116,13 +145,17 @@ export function TelaTreino({ partitura, tom }: {
             ? `${descreverDigitacao(nota.digitada.digitacao)}${
               nota.digitada.digitacao.posicao === 1 ? ", 1ª posição" : ""}` : "sem digitação")}
         </p>
+        {!passo && p.pendulo && (
+          <Pendulo total={execucao.compassos[evento.c]!.pulsos} parado={p.reduzirEfeitos}
+            ler={() => (t.transporte.tocando ? batidaEm(execucao, tempos, t.transporte.posicao()) : null)} />
+        )}
         <p className="suave">
           Compasso {evento.c + 1} de {ultimo}
           {proxima && ` · Próxima: ${nomeAltura(proxima.altura)}`}
         </p>
       </div>
 
-      <Pista execucao={execucao} vertical={vertical} aoTocar={principal} lerQuadro={() => {
+      <Pista execucao={execucao} vertical={vertical} avaliacao={avaliacao} aoTocar={principal} lerQuadro={() => {
         const pos = t.lerPosicao();
         return {
           tempo: pos.tempo, contagem: pos.contagem, vertical, loop, grande: p.elementosGrandes,
@@ -132,19 +165,51 @@ export function TelaTreino({ partitura, tom }: {
       }} />
 
       <div className="transporte">
-        <button type="button" className="secundario" onClick={recomecar} title="Home">Recomeçar</button>
-        <button type="button" className="secundario" onClick={() => avancar(-1)} title="Seta ←">
+        <button type="button" className="secundario" onClick={recomecar} title="R">Recomeçar</button>
+        <button type="button" className="secundario" onClick={() => avancar(-1)} title={passo ? "Seta ←" : "Tecla <"}>
           {passo ? "← Nota" : "← Compasso"}
         </button>
         <button type="button" className="principal" onClick={principal} title="Espaço">
-          {passo ? "Próxima nota" : t.tocando ? "Pausar" : "Tocar"}
+          {passo ? "Próxima nota" : t.tocando ? "Pausar" : gravando ? "Continuar" : "Tocar"}
         </button>
         {!passo && (
-          <button type="button" className="secundario" onClick={() => avancar(1)} title="Seta →">
+          <button type="button" className="secundario" onClick={() => avancar(1)} title="Tecla >">
             Compasso →
           </button>
         )}
+        {!passo && microfoneDisponivel() && (
+          <button type="button" className={`gravar${gravando ? " ligado" : ""}`} onClick={gravar} title="G"
+            disabled={gravacao.estado === "abrindo" || gravacao.estado === "avaliando"}>
+            {{ parada: "● Gravar", abrindo: "Ligando…", gravando: "■ Ver resultado", avaliando: "Avaliando…" }[gravacao.estado]}
+          </button>
+        )}
       </div>
+      <p className="atalhos suave">
+        <kbd>Espaço</kbd> {passo ? "próxima nota" : "pausa e continua"} <kbd>R</kbd> recomeça{" "}
+        <kbd>&lt;</kbd> <kbd>&gt;</kbd> compasso anterior e próximo
+        {!passo && microfoneDisponivel() && <> <kbd>G</kbd> grava</>}
+      </p>
+      {gravando && (
+        <div className="ouvindo">
+          <span className="ponto" aria-hidden="true" />
+          <span>{t.tocando ? "Ouvindo" : "Gravação em pausa"}</span>
+          <meter min={0} max={0.2} value={Math.min(0.2, gravacao.aoVivo?.volume ?? 0)} aria-label="Volume do microfone" />
+          <strong>{gravacao.aoVivo?.midi != null
+            ? nomeDoMidi(Math.round(gravacao.aoVivo.midi), partitura.compassos[evento.c]!.quintas) : "—"}</strong>
+          <span className="suave">
+            {p.fones ? "Use fones: a melodia está tocando." : "A melodia fica muda para não entrar no microfone."}
+          </span>
+        </div>
+      )}
+      {gravacao.erro && <p className="erro" role="alert">{gravacao.erro}</p>}
+      {gravacao.resultado && !gravando && (
+        <ResultadoGravacao resultado={gravacao.resultado} execucao={execucao} titulo={partitura.titulo}
+          quintas={partitura.compassos[0]!.quintas} aoDescartar={gravacao.descartar}
+          aoIr={(tempo) => {
+            t.pausar();
+            irPara(tempo);
+          }} />
+      )}
       {retomado !== null && !t.tocando && evento.c === retomado && (
         <p className="suave" role="status">
           Continuando do compasso {retomado + 1}, onde você parou. Use Recomeçar para voltar ao início.
@@ -166,7 +231,7 @@ export function TelaTreino({ partitura, tom }: {
       )}
 
       {p.mostrarPartitura && (
-        <Pauta conteudo={partitura} digitacoes={digitacoes} selecao={evento} compacta
+        <Pauta conteudo={partitura} digitacoes={digitacoes} selecao={evento} compacta marcas={marcas}
           aoSelecionar={({ c, i }) =>
             irPara(execucao.eventos.find((e) => e.c === c && e.i === i)!.inicio)} />
       )}
@@ -180,7 +245,7 @@ export function TelaTreino({ partitura, tom }: {
                 onClick={() => mudar({ modo })}>{nome}</button>
             ))}
           </div>
-          {passo && <p className="suave">Toque a nota no violino e avance quando quiser. O aplicativo não ouve você.</p>}
+          {passo && <p className="suave">Toque a nota no violino e avance quando quiser. Neste modo o aplicativo não ouve você: para gravar, use o Contínuo.</p>}
         </fieldset>
         <fieldset>
           <legend>Tom</legend>
@@ -201,7 +266,27 @@ export function TelaTreino({ partitura, tom }: {
             min={0} max={100} passo={5} aoMudar={(volumeReferencia) => mudar({ volumeReferencia })} />
         </fieldset>
         <fieldset>
+          <legend>Gravação</legend>
+          {microfoneDisponivel() ? (
+            <>
+              <Caixa marcada={p.fones} aoMudar={(fones) => mudar({ fones })}>
+                Estou de fones: tocar a melodia enquanto gravo
+              </Caixa>
+              <p className="suave">
+                Sem fones, a melodia fica muda na gravação. O som é analisado neste aparelho e não vai
+                para a internet.
+              </p>
+            </>
+          ) : (
+            <p className="suave">
+              O navegador não oferece o microfone aqui. No celular ele só é liberado em endereço seguro
+              (https), que o aplicativo ainda não tem. Grave pelo computador.
+            </p>
+          )}
+        </fieldset>
+        <fieldset>
           <legend>Metrônomo</legend>
+          <Caixa marcada={p.pendulo} aoMudar={(pendulo) => mudar({ pendulo })}>Mostrar o pêndulo</Caixa>
           <Caixa marcada={p.metronomo} aoMudar={(metronomo) => mudar({ metronomo })}>Marcar o pulso</Caixa>
           <Caixa marcada={p.subdivisoes} aoMudar={(subdivisoes) => mudar({ subdivisoes })}>
             Marcar também as subdivisões

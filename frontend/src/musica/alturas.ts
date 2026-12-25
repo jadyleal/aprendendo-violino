@@ -18,6 +18,14 @@ export const midi = (a: Altura) => (a.oitava + 1) * 12 + SEMITONS[a.letra] + a.a
 export const nomeAltura = (a: Altura) =>
   `${NOME_LETRA[a.letra]}${SINAIS[a.alteracao] ?? ""}${a.oitava}`;
 
+/** Nome de um som ouvido: sem grafia própria, usa sustenido ou bemol conforme a armadura. */
+export function nomeDoMidi(m: number, quintas: number): string {
+  const oitava = Math.floor(m / 12) - 1;
+  const alteracao = LETRAS.some((l) => SEMITONS[l] === m % 12) ? 0 : quintas < 0 ? -1 : 1;
+  const letra = LETRAS.find((l) => SEMITONS[l] === (m % 12) - alteracao)!;
+  return nomeAltura({ letra, alteracao, oitava });
+}
+
 /** Conta letras, não semitons: Ré4 e Ré♯4 têm o mesmo grau. */
 export const grau = (a: Altura) => a.oitava * 7 + LETRAS.indexOf(a.letra);
 

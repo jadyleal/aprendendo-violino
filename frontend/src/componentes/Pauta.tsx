@@ -24,6 +24,8 @@ interface Props {
   fixa?: boolean;
   /** Compassos a conferir, marcados na pauta. */
   duvidas?: ReadonlySet<number>;
+  /** Resultado da gravação por nota ("compasso/figura"), virando a classe v-<valor>. */
+  marcas?: ReadonlyMap<string, string>;
   rotulo?: string;
   /** Desenha só estes compassos, do primeiro ao último. */
   trecho?: readonly [number, number] | null;
@@ -41,11 +43,13 @@ function recortar(conteudo: Conteudo, [primeiro, ultimo]: readonly [number, numb
 }
 
 const NENHUMA: ReadonlySet<number> = new Set();
+const SEM_MARCAS: ReadonlyMap<string, string> = new Map();
 
 const chave = (p: Posicao) => `${p.c}/${p.i}`;
 
 export function Pauta({
   conteudo, digitacoes, selecao, aoSelecionar, compacta = false, fixa = false, duvidas = NENHUMA,
+  marcas = SEM_MARCAS,
   rotulo = "Partitura. As notas também estão na lista do compasso, abaixo.", trecho = null,
 }: Props) {
   const area = useRef<HTMLDivElement>(null);
@@ -57,8 +61,8 @@ export function Pauta({
   const xml = useMemo(() => gerarMusicXml(
     recortar(conteudo, [primeiro, ultimo]), digitacoes.slice(primeiro, ultimo + 1), primeiro + 1),
   [conteudo, digitacoes, primeiro, ultimo]);
-  const atual = useRef({ digitacoes, selecao, duvidas, primeiro });
-  atual.current = { digitacoes, selecao, duvidas, primeiro };
+  const atual = useRef({ digitacoes, selecao, duvidas, primeiro, marcas });
+  atual.current = { digitacoes, selecao, duvidas, primeiro, marcas };
 
   useEffect(() => {
     let vivo = true;
@@ -75,6 +79,7 @@ export function Pauta({
           if (!vivo || !osmd.current || !area.current) return;
           decorar(osmd.current, atual.current.digitacoes, atual.current.primeiro);
           marcar(area.current, atual.current.duvidas);
+          pintarMarcas(area.current, atual.current.marcas);
           destacar(area.current, atual.current.selecao);
         },
       });
@@ -113,6 +118,10 @@ export function Pauta({
   useEffect(() => {
     if (area.current) marcar(area.current, duvidas);
   }, [duvidas]);
+
+  useEffect(() => {
+    if (area.current) pintarMarcas(area.current, marcas);
+  }, [marcas]);
 
   function clicar(evento: React.MouseEvent) {
     const alvo = (evento.target as Element).closest<SVGElement>("[data-evento]");
@@ -170,6 +179,18 @@ function decorar(
 function marcar(area: HTMLElement, duvidas: ReadonlySet<number>) {
   for (const grupo of area.querySelectorAll<SVGElement>("[data-evento]"))
     grupo.classList.toggle("duvida", duvidas.has(Number(grupo.dataset.evento!.split("/")[0])));
+}
+
+function pintarMarcas(area: HTMLElement, marcas: ReadonlyMap<string, string>) {
+  for (const grupo of area.querySelectorAll<SVGElement>("[data-evento]")) {
+    const marca = marcas.get(grupo.dataset.evento!);
+    if (grupo.dataset.marca === marca) continue;
+    if (grupo.dataset.marca) grupo.classList.remove(`v-${grupo.dataset.marca}`);
+    if (marca) {
+      grupo.classList.add(`v-${marca}`);
+      grupo.dataset.marca = marca;
+    } else delete grupo.dataset.marca;
+  }
 }
 
 function destacar(area: HTMLElement, selecao: Posicao) {

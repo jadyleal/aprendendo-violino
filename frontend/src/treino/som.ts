@@ -14,13 +14,15 @@ const CLIQUES: Record<NivelPulso, { hz: number; ganho: number }> = {
 };
 
 export class Som implements Saida {
-  private ctx = new AudioContext({ latencyHint: "interactive" });
+  readonly ctx = new AudioContext({ latencyHint: "interactive" });
   private referencia = this.ctx.createGain();
   private metronomo = this.ctx.createGain();
   private subdivisao = this.ctx.createGain();
   private contagem = this.ctx.createGain();
   private ativos = new Set<{ ganho: GainNode; fontes: OscillatorNode[] }>();
   private a4 = 440;
+  /** Cala a melodia: gravada pelo microfone, ela passaria por quem toca. */
+  mudo = false;
 
   constructor(preferencias: Preferencias) {
     for (const g of [this.referencia, this.metronomo, this.contagem]) g.connect(this.ctx.destination);
@@ -41,7 +43,7 @@ export class Som implements Saida {
   configurar(p: Preferencias) {
     const t = this.ctx.currentTime;
     const definir = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, t, 0.01);
-    definir(this.referencia, p.referencia ? p.volumeReferencia / 100 : 0);
+    definir(this.referencia, p.referencia && !this.mudo ? p.volumeReferencia / 100 : 0);
     definir(this.metronomo, p.metronomo ? p.volumeMetronomo / 100 : 0);
     definir(this.subdivisao, p.subdivisoes ? 1 : 0);
     definir(this.contagem, p.volumeMetronomo / 100);
