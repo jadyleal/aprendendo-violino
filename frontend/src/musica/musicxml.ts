@@ -27,7 +27,7 @@ function andamentoXml(bpm: number, pulso: number): string {
 }
 
 export function gerarMusicXml(
-  conteudo: Conteudo, digitacoes: (NotaDigitada | null)[][] = [],
+  conteudo: Conteudo, digitacoes: (NotaDigitada | null)[][] = [], primeiro = 1,
 ): string {
   let absoluto = 0;
   let vemLigada = false;
@@ -88,7 +88,7 @@ export function gerarMusicXml(
     if (m === conteudo.compassos.length - 1)
       xml += '<barline location="right"><bar-style>light-heavy</bar-style></barline>';
     absoluto += c.duracao;
-    return `<measure number="${m + 1}">${xml}</measure>`;
+    return `<measure number="${m + primeiro}">${xml}</measure>`;
   });
 
   return '<?xml version="1.0" encoding="UTF-8"?>'

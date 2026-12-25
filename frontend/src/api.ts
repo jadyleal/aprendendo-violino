@@ -114,11 +114,21 @@ export interface ResumoImportacao {
   nomes: string[];
 }
 
+/** Posições de 0 a 1. */
+export interface LinhaDaFoto {
+  /** Começo e fim da pauta no recorte. */
+  inicio: number;
+  fim: number;
+  alargada: boolean;
+  /** Cantos na foto, em sentido horário a partir do superior esquerdo; nulo se não se sabe. */
+  quadro: [number, number][] | null;
+}
+
 export interface Importacao extends Omit<ResumoImportacao, "nomes"> {
   paginas: {
     nome: string; tipo: "imagem" | "musicxml"; erro: string | null; leituras: string[];
-    /** Recortes das linhas da partitura, para conferir de perto. */
-    linhas: number;
+    /** Linhas da partitura com recorte, para conferir de perto. */
+    linhas: LinhaDaFoto[];
     /** Lida por uma versão anterior do leitor de fotos. */
     desatualizada: boolean;
   }[];

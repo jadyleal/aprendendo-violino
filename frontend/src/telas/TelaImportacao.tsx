@@ -4,6 +4,7 @@ import {
 } from "../api";
 import { LinhaDoOriginal, Original } from "../componentes/Original";
 import { type Formula, importar } from "../musica/importar";
+import { dividirEmSetores } from "../musica/setores";
 import { ErroMusical, type Conteudo } from "../musica/tipos";
 import { irPara } from "../rota";
 import { FORMULAS } from "./NovaPartitura";
@@ -100,9 +101,11 @@ function Revisao({ importacao, descartar, lerDeNovo }: {
   const [formula, setFormula] = useState<Formula | null>(null);
   const resultado = useMemo(() => {
     try {
-      return importar(
+      const r = importar(
         importacao.paginas.map((p) => ({ nome: p.nome, foto: p.tipo === "imagem", leituras: p.leituras })),
         importacao.paginas[0]!.nome.replace(/\.[^.]+$/, ""), formula);
+      const { setores, compassos } = dividirEmSetores(r.conteudo.compassos, r.lugares);
+      return { ...r, setores, conteudo: { ...r.conteudo, compassos } };
     } catch (e) {
       if (e instanceof ErroMusical) return e.message;
       console.error(e);
@@ -110,7 +113,9 @@ function Revisao({ importacao, descartar, lerDeNovo }: {
     }
   }, [importacao, formula]);
   const salvar = useCallback(
-    (c: Conteudo) => concluirImportacao(importacao.id, c), [importacao.id]);
+    (c: Conteudo) => concluirImportacao(importacao.id, {
+      ...c, compassos: c.compassos.map(({ setor: _, ...compasso }) => compasso),
+    }), [importacao.id]);
   const apagar = useCallback(() => apagarImportacao(importacao.id), [importacao.id]);
 
   if (typeof resultado === "string")
@@ -133,21 +138,29 @@ function Revisao({ importacao, descartar, lerDeNovo }: {
     setFormula({ tempos: t, unidade: u });
   };
   return (
-    <div className="revisao">
-      <Original importacao={importacao.id} paginas={importacao.paginas} />
-      <div className="conferir">
-        {importacao.paginas.some((p) => p.desatualizada) && (
-          <div className="painel" role="note">
-            <p>O leitor de fotos melhorou depois que esta foto foi lida.</p>
-            <button type="button" onClick={() => {
-              if (confirm("Ler a foto de novo desfaz as correções feitas nesta tela. Continuar?")) lerDeNovo();
-            }}>Ler a foto de novo</button>
-          </div>
-        )}
+    <>
+      {importacao.paginas.some((p) => p.desatualizada) && (
+        <div className="painel" role="note">
+          <p>O leitor de fotos melhorou depois que esta foto foi lida.</p>
+          <button type="button" onClick={() => {
+            if (confirm("Ler a foto de novo desfaz as correções feitas nesta tela. Continuar?")) lerDeNovo();
+          }}>Ler a foto de novo</button>
+        </div>
+      )}
+      <div className="revisao">
         <Editor key={atual} inicial={resultado.conteudo} editando conferencia={{
           avisos: resultado.avisos, salvar, descartar: apagar,
-          lugares: resultado.lugares,
-          trecho: (lugar) => <LinhaDoOriginal importacao={importacao.id} lugar={lugar} />,
+          setores: resultado.setores, variasPaginas: importacao.paginas.length > 1,
+          foto: (marcas, setor, aoEscolher) => (
+            <Original importacao={importacao.id} paginas={importacao.paginas} marcas={marcas}
+              atual={setor} aoEscolher={aoEscolher} />
+          ),
+          trecho: (lugar, titulo) => {
+            const linha = importacao.paginas[lugar.pagina]?.linhas[lugar.linha];
+            return linha && (
+              <LinhaDoOriginal importacao={importacao.id} lugar={lugar} linha={linha} titulo={titulo} />
+            );
+          },
           formula: (alterado) => (
             <label>
               Compasso
@@ -158,6 +171,6 @@ function Revisao({ importacao, descartar, lerDeNovo }: {
           ),
         }} />
       </div>
-    </div>
+    </>
   );
 }

@@ -23,7 +23,7 @@ MANIFESTO = "manifesto.json"
 BANCO = "violino.db"
 #: Só estes arquivos entram e saem; qualquer outro nome no .zip é ignorado.
 ARQUIVO = re.compile(r"importacoes/([1-9]\d{0,9})/pagina_(\d{1,2})/"
-                     r"(?:original|visualizacao\.jpg|leituras\.json|linha_\d{2}\.png)")
+                     r"(?:original|visualizacao\.jpg|leituras\.json|linhas\.json|linha_\d{2}\.png)")
 MAX_BYTES = 4_000_000_000
 MAX_DESCOMPACTADO = 8_000_000_000
 FOLGA_EM_DISCO = 200_000_000

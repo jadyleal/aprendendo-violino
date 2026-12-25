@@ -46,6 +46,8 @@ export interface Compasso {
   modo: Modo;
   duracao: number;
   eventos: Evento[];
+  /** Setor da foto, só durante a conferência de uma importação. Não é gravado. */
+  setor?: number;
 }
 
 export interface Andamento {

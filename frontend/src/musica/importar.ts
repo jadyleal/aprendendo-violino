@@ -35,8 +35,9 @@ export interface Aviso {
 export interface Lugar {
   pagina: number;
   linha: number;
-  /** Posição aproximada na linha, de 0 a 1. */
-  fracao: number;
+  /** Onde começa e termina na linha, de 0 a 1. */
+  inicio: number;
+  fim: number;
 }
 
 export interface Importada {
@@ -62,6 +63,9 @@ const nomeDe = (e: Evento) =>
 
 // --- Leitura do XML -----------------------------------------------------------
 
+/** Começo e fim na linha da página, de 0 a 1. */
+type Faixa = readonly [number, number];
+
 interface CompassoLido {
   eventos: Evento[];
   /** Pausa que vale o compasso todo, qualquer que seja a fórmula. */
@@ -81,6 +85,9 @@ interface CompassoLido {
   duvidoso: boolean;
   /** Linha da página que o reconhecimento não conseguiu ler. */
   perdido: boolean;
+  /** Largura no desenho; depois de ler a linha toda, vira a faixa que ocupa nela. */
+  largura: number | null;
+  faixa: Faixa | null;
 }
 
 interface Leitura {
@@ -191,6 +198,17 @@ function corrigirClaves(compassos: CompassoLido[], porLinhas: boolean): void {
   }
 }
 
+/** Converte as larguras em posições na linha, quando todas foram informadas. */
+function medirFaixas(compassos: CompassoLido[]): void {
+  for (const sistema of new Set(compassos.map((c) => c.sistema))) {
+    const linha = compassos.filter((c) => c.sistema === sistema);
+    if (linha.some((c) => c.largura === null)) continue;
+    const total = linha.reduce((s, c) => s + c.largura!, 0);
+    let x = 0;
+    for (const c of linha) c.faixa = [x / total, (x += c.largura!) / total];
+  }
+}
+
 interface Voz { eventos: Evento[]; fim: number }
 
 /** Os compassos da parte do violino. */
@@ -253,6 +271,7 @@ function lerMusicXml(xml: string, foto: boolean): Leitura {
     const lido: CompassoLido = {
       eventos: [], vazio: false, formula: null, quintas: null, modo: null, andamentos: [], mensagens: [],
       sistema: 0, desvio: 0, armadura: 0, duvidoso: false, perdido: m.hasAttribute("linha-nao-lida"),
+      largura: Number(m.getAttribute("width")) || null, faixa: null,
     };
     const dizer = (mensagem: string) => {
       if (!lido.mensagens.includes(mensagem)) lido.mensagens.push(mensagem);
@@ -357,6 +376,7 @@ function lerMusicXml(xml: string, foto: boolean): Leitura {
   });
   if (!compassos.length) throw new ErroMusical("O arquivo não tem compassos.");
   if (foto) corrigirClaves(compassos, porLinhas);
+  if (foto) medirFaixas(compassos);
   return {
     titulo: texto(raiz, "movement-title") ?? texto(raiz, "work > work-title"),
     compositor: texto(raiz, 'identification > creator[type="composer"]'),
@@ -608,6 +628,7 @@ interface CompassoPronto {
   quintas: number | null;
   modo: Modo | null;
   andamentos: Andamento[];
+  faixa: Faixa | null;
   /** Linha da página e posição nela, preenchidas ao montar a página. */
   lugar?: Omit<Lugar, "pagina">;
 }
@@ -703,6 +724,10 @@ function repartir(eventos: Evento[], duracao: number): Evento[][] {
   return partes;
 }
 
+/** Compassos separados aqui dividem por igual o espaço do que foi lido. */
+const repartirFaixa = (f: Faixa | null, i: number, n: number): Faixa | null =>
+  f && [f[0] + ((f[1] - f[0]) * i) / n, f[0] + ((f[1] - f[0]) * (i + 1)) / n];
+
 interface Posicao {
   primeiro: boolean;
   ultimo: boolean;
@@ -722,6 +747,7 @@ function ajustar(lido: CompassoLido, formula: Formula, foto: boolean, pos: Posic
     confianca: lido.duvidoso ? Math.min(1, confianca) as 0 | 1 : confianca,
     quintas: i === 0 ? lido.quintas : null, modo: i === 0 ? lido.modo : null,
     andamentos: i === 0 ? lido.andamentos : [],
+    faixa: repartirFaixa(lido.faixa, i, partes.length),
     mensagens: [...(aviso ? [aviso] : []), ...(i === 0 ? lido.mensagens : [])],
   }));
   const completar = (eventos: Evento[]) => {
@@ -796,9 +822,20 @@ function linhaPerdida(formula: Formula): CompassoPronto {
   const duracao = duracaoDe(formula);
   return {
     eventos: preencherComPausas(0, duracao, { ...formula, duracao }), duracao, formula, confianca: 0,
-    quintas: null, modo: null, andamentos: [],
+    quintas: null, modo: null, andamentos: [], faixa: null,
     mensagens: ["Uma linha inteira da partitura não pôde ser lida e falta aqui. Complete pelo original."],
   };
+}
+
+/** Lugar de cada compasso na linha; por igual quando as leituras não o informam. */
+function situar(compassos: CompassoPronto[], linha: number): void {
+  const n = compassos.length;
+  const medidas = compassos.every((c, k) =>
+    c.faixa && (k === 0 || c.faixa[0] >= compassos[k - 1]!.faixa![0]));
+  compassos.forEach((c, k) => {
+    const [inicio, fim] = medidas ? c.faixa! : [k / n, (k + 1) / n];
+    c.lugar = { linha, inicio, fim };
+  });
 }
 
 function montarPagina(
@@ -825,7 +862,7 @@ function montarPagina(
     const compassos = prontas.length ? comparar(prontas, leituras.length) : [linhaPerdida(corrente)];
     corrente = compassos.at(-1)!.formula;
     if (leituras.some((l) => l.porLinhas))
-      compassos.forEach((c, k) => (c.lugar = { linha: i, fracao: (k + 0.5) / compassos.length }));
+      situar(compassos, i);
     return compassos;
   });
 }
@@ -901,7 +938,7 @@ function comparar(leituras: CompassoPronto[][], total: number): CompassoPronto[]
     else if (melhor.versao.confianca < 2 && !mensagens.length)
       mensagens.push("Este compasso foi lido com dúvida. Confira as notas.");
     return {
-      ...melhor.versao, mensagens, formula: atual.formula, quintas: atual.quintas, modo: atual.modo,
+      ...melhor.versao, faixa: atual.faixa ?? versoes.find((v) => v.faixa)?.faixa ?? null, mensagens, formula: atual.formula, quintas: atual.quintas, modo: atual.modo,
       andamentos: [atual, ...versoes].find((v) => v.andamentos.length)?.andamentos ?? [],
     };
   });

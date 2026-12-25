@@ -53,7 +53,7 @@ button, .botao {
   min-height: 2.75rem;
   border-radius: 0.5rem;
   text-decoration: none;
-  padding: 0 1.25rem;
+  padding: 0.35rem 1.25rem;
   border: 0;
   background: var(--re);
   color: #04101f;
@@ -268,12 +268,40 @@ progress { width: 100%; accent-color: var(--re); }
 .folhas { max-height: 45vh; overflow: auto; border-radius: 0.75rem; background: #fff; }
 .folhas figure { margin: 0; }
 .folhas img { display: block; width: 100%; }
-.folhas.ampliado img { width: 220%; max-width: none; }
 .folhas figcaption { padding: 0.5rem; background: var(--painel); }
 
 .linha-original { display: grid; gap: 0.25rem; min-width: 0; margin: 0; }
 .linha-original > div { overflow-x: auto; border-radius: 0.75rem; background: #fff; }
-.linha-original img { display: block; width: 100%; min-width: 60rem; }
+.recorte { position: relative; }
+.recorte img { display: block; width: 100%; }
+.recorte i, .recorte b { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.recorte i { background: rgb(9 11 22 / 0.55); }
+.recorte b { border: 3px solid #c2410c; border-radius: 0.25rem; }
+
+.folha { position: relative; }
+.folhas.ampliado .folha { width: 220%; }
+.folha svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.marca-setor { fill: transparent; stroke: transparent; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: pointer; }
+.marca-setor:hover { fill: rgb(74 168 255 / 0.2); }
+.marca-setor.duvida { fill: rgb(225 29 72 / 0.13); }
+.marca-setor.conferido { fill: rgb(22 163 74 / 0.18); }
+.marca-setor.atual { fill: rgb(255 157 60 / 0.28); stroke: #c2410c; stroke-width: 3; }
+
+.setores { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.setores button { min-width: 2.75rem; padding: 0 0.6rem; }
+.setores button span { margin-left: 0.25rem; }
+.setores .duvida { border-color: var(--erro); color: var(--erro); }
+.setores .conferido { border-color: var(--sol); color: var(--sol); }
+.setores [aria-current] { outline: 3px solid var(--mi); outline-offset: 1px; background: var(--borda); }
+.setor-atual { display: grid; gap: 0.5rem; }
+.setor-atual h3, .menu-nota h3 { margin: 0; font-size: 1rem; }
+.menu-nota { gap: 0.6rem; border-color: var(--mi); }
+.menu-nota h2 { font-size: 1.15rem; }
+.menu-nota [role="group"] { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.menu-nota [role="group"] button { min-width: 2.75rem; padding: 0 0.75rem; }
+.menu-nota p { margin: 0; }
+.dica-toque { margin: 0; padding: 0.6rem 0.9rem; border-left: 3px solid var(--mi); }
+.mais-ferramentas > summary, .conferencia summary { min-height: 2rem; cursor: pointer; }
 
 .revisao, .conferir { display: grid; gap: 1.25rem; min-width: 0; }
 @media (min-width: 1200px) {

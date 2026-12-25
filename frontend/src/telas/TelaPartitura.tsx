@@ -3,19 +3,21 @@ import { ErroApi, escolherTom, lerPartitura, salvarPartitura } from "../api";
 import { CampoNumero } from "../componentes/CampoNumero";
 import { CampoTom } from "../componentes/CampoTom";
 import { CampoTonalidade } from "../componentes/CampoTonalidade";
-import { Conferencia, type Pendente } from "../componentes/Conferencia";
 import { IconeFigura } from "../componentes/IconeFigura";
-import { VerOriginal } from "../componentes/Original";
+import { MenuNota } from "../componentes/MenuNota";
+import { type Marca, VerOriginal } from "../componentes/Original";
 import { COR_CORDA, Pauta } from "../componentes/Pauta";
+import { type Pendente, type SetorNaTela, Setores, nomeDosCompassos } from "../componentes/Setores";
 import { excluirMusica } from "../exclusao";
 import { useMidia } from "../midia";
-import { type Acao, acaoDaTecla, explicarAcidente, iniciar, reduzir } from "../editor/estado";
+import { type Acao, type Posicao, acaoDaTecla, explicarAcidente, iniciar, reduzir } from "../editor/estado";
 import { LETRAS, NOME_LETRA, nomeAltura } from "../musica/alturas";
 import {
   CORDAS, type NotaDigitada, candidatos, descreverDigitacao, digitar, mesmaDigitacao,
 } from "../musica/digitacao";
 import { definirTonalidade } from "../musica/edicao";
 import type { Aviso, Lugar } from "../musica/importar";
+import { type Setor, compassosPorSetor } from "../musica/setores";
 import { explicar } from "../musica/teoria";
 import { FIGURAS, NOME_FIGURA, ehQuialtera, nomeDuracao } from "../musica/tempo";
 import type { Conteudo, Evento, Modo, Partitura } from "../musica/tipos";
@@ -106,9 +108,11 @@ interface EmConferencia {
   descartar: () => Promise<unknown>;
   /** Campo da fórmula de compasso, que remonta a importação. */
   formula: (alterado: boolean) => ReactNode;
-  /** Onde cada compasso inicial está na foto, e como mostrar o lugar. */
-  lugares: (Lugar | null)[];
-  trecho: (lugar: Lugar) => ReactNode;
+  /** Trechos da foto; cada compasso inicial aponta para o seu. */
+  setores: Setor[];
+  variasPaginas: boolean;
+  foto: (marcas: Marca[], atual: number, aoEscolher: (id: number) => void) => ReactNode;
+  trecho: (lugar: Lugar, titulo: string) => ReactNode;
 }
 
 type PropsEditor = { inicial: Conteudo; editando: boolean }
@@ -153,25 +157,36 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
   }), [conteudo.compassos, conferidos, avisosIniciais]);
   const duvidas = useMemo(() => new Set(pendentes.map((p) => p.c)), [pendentes]);
 
-  // Um compasso corrigido ou inserido fica na linha do vizinho.
-  const [lugares] = useState(() => new Map(inicial.compassos.flatMap(({ eventos }, c) => {
-    const lugar = conferencia?.lugares[c];
-    return lugar ? [[eventos, lugar] as const] : [];
-  })));
-  const [ultimoLugar, setUltimoLugar] = useState<{ c: number; lugar: Lugar } | null>(null);
-  const lugarExato = lugares.get(compasso.eventos);
-  if (lugarExato && (ultimoLugar?.lugar !== lugarExato || ultimoLugar.c !== selecao.c))
-    setUltimoLugar({ c: selecao.c, lugar: lugarExato });
-  const lugar = useMemo(() => {
-    if (lugarExato) return lugarExato;
-    if (ultimoLugar?.c === selecao.c) return ultimoLugar.lugar;
-    for (let d = 1; d < conteudo.compassos.length; d++)
-      for (const c of [selecao.c - d, selecao.c + d]) {
-        const vizinho = lugares.get(conteudo.compassos[c]?.eventos ?? []);
-        if (vizinho) return vizinho;
-      }
-    return null;
-  }, [lugarExato, ultimoLugar, lugares, conteudo.compassos, selecao.c]);
+  // --- Setores da conferência ---
+  const [aprovados, setAprovados] = useState<ReadonlySet<number>>(new Set());
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [inteira, setInteira] = useState(false);
+  const setores = useMemo((): SetorNaTela[] => {
+    if (!conferencia) return [];
+    return [...compassosPorSetor(conteudo.compassos)].map(([id, compassos]) => {
+      const lugar = conferencia.setores[id]!.lugar;
+      return {
+        id, compassos, linha: lugar && lugar.linha + 1, pagina: lugar && lugar.pagina + 1,
+        situacao: compassos.some((c) => duvidas.has(c)) ? "duvida" : aprovados.has(id) ? "conferido" : "livre",
+      };
+    });
+  }, [conferencia, conteudo.compassos, duvidas, aprovados]);
+  const setorAtual = setores.find((s) => s.id === compasso.setor);
+  const lugar = setorAtual && conferencia?.setores[setorAtual.id]!.lugar;
+  const trecho = !inteira && setorAtual
+    ? [setorAtual.compassos[0]!, setorAtual.compassos.at(-1)!] as const : null;
+  const selecionar = (c: number, i = 0) => agir({ tipo: "selecionar", posicao: { c, i } });
+  const irAoSetor = (s: SetorNaTela) => {
+    setMenuAberto(false);
+    // Vai direto à dúvida, se houver.
+    selecionar(s.compassos.find((c) => duvidas.has(c)) ?? s.compassos[0]!);
+  };
+  const tocar = (posicao: Posicao) => {
+    agir({ tipo: "selecionar", posicao });
+    if (!conferencia) return;
+    setMenuAberto(true);
+    setInteira(false);
+  };
 
   const salvar = useCallback(async () => {
     if (!podeSalvar) return;
@@ -233,7 +248,7 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
     }
   }
 
-  return (
+  const tela = (
     <>
       <nav><a href="#/">← Biblioteca</a></nav>
       <div className="cabecalho">
@@ -294,18 +309,46 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
         </p>
       )}
       {avisos && (
-        <Conferencia avisos={avisos} pendentes={pendentes} atual={selecao.c}
-          aoIr={(c) => agir({ tipo: "selecionar", posicao: { c, i: 0 } })}
-          aoConferir={(eventos) => setConferidos((x) => new Set(x).add(eventos))} />
+        <Setores avisos={avisos} pendentes={pendentes} setores={setores} atual={compasso.setor!}
+          compasso={selecao.c} variasPaginas={conferencia!.variasPaginas}
+          aoIr={irAoSetor} aoIrAoCompasso={(c) => selecionar(c)}
+          aoConferir={(eventos) => setConferidos((x) => new Set(x).add(eventos))}
+          aoAprovar={(s, proximo) => {
+            setConferidos((x) => new Set([...x, ...s.compassos.map((c) => conteudo.compassos[c]!.eventos)]));
+            setAprovados((x) => new Set(x).add(s.id));
+            if (proximo) irAoSetor(proximo);
+            else setMenuAberto(false);
+          }} />
       )}
 
-      {conferencia && lugar && conferencia.trecho(lugar)}
+      {conferencia && setorAtual && (
+        <>
+          {lugar && conferencia.trecho(
+            lugar, `Na foto: ${nomeDosCompassos(setorAtual.compassos)}`)}
+          <div className="cabecalho">
+            <p>{inteira ? "Como o aplicativo leu: partitura inteira" : "Como o aplicativo leu: só este setor"}</p>
+            <button type="button" className="secundario" aria-pressed={inteira}
+              onClick={() => setInteira(!inteira)}>Ver partitura inteira</button>
+          </div>
+        </>
+      )}
       <Pauta conteudo={conteudo} digitacoes={digitacoes} selecao={selecao} duvidas={duvidas}
-        compacta={pautaFixa} fixa={pautaFixa}
-        aoSelecionar={(posicao) => agir({ tipo: "selecionar", posicao })} />
+        compacta={pautaFixa && !conferencia} fixa={pautaFixa && !conferencia} trecho={trecho}
+        aoSelecionar={tocar} />
+      {conferencia && (menuAberto
+        ? <MenuNota evento={evento} compasso={selecao.c} posicao={selecao.i} agir={agir}
+            aviso={estado.aviso} aoFechar={() => setMenuAberto(false)} />
+        : <p className="dica-toque">Toque em uma nota para mudar, adicionar ou remover.</p>)}
       <Legenda />
 
-      {editando && <Ferramentas agir={agir} evento={evento} figura={estado.figura} pontos={estado.pontos} />}
+      {editando && !conferencia &&
+        <Ferramentas agir={agir} evento={evento} figura={estado.figura} pontos={estado.pontos} />}
+      {conferencia && (
+        <details className="mais-ferramentas">
+          <summary>Mais ferramentas e atalhos de teclado</summary>
+          <Ferramentas agir={agir} evento={evento} figura={estado.figura} pontos={estado.pontos} />
+        </details>
+      )}
       <p className={estado.aviso ? "erro" : "suave"} role="status">
         {estado.aviso ?? (editando && noFim
           ? "Fim da partitura. A próxima nota cria um compasso." : "")}
@@ -318,7 +361,7 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
             <li key={i}>
               <button type="button" className="nota" aria-pressed={i === selecao.i}
                 style={{ borderColor: corDe(digitacoes[selecao.c]![i]) }}
-                onClick={() => agir({ tipo: "selecionar", posicao: { c: selecao.c, i } })}>
+                onClick={() => tocar({ c: selecao.c, i })}>
                 <strong>{e.altura ? nomeAltura(e.altura) : "Pausa"}</strong>
                 <span>{nomeDuracao(e)}</span>
                 {digitacoes[selecao.c]![i]?.digitacao &&
@@ -370,6 +413,17 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
       )}
       {salva && salva.partitura.importacao !== null &&
         <VerOriginal importacao={salva.partitura.importacao} />}
+    </>
+  );
+  if (!conferencia) return tela;
+  const marcas = setores.flatMap((s, n): Marca[] => {
+    const onde = conferencia.setores[s.id]!.lugar;
+    return onde ? [{ id: s.id, numero: n + 1, lugar: onde, situacao: s.situacao }] : [];
+  });
+  return (
+    <>
+      {conferencia.foto(marcas, compasso.setor!, (id) => irAoSetor(setores.find((s) => s.id === id)!))}
+      <div className="conferir">{tela}</div>
     </>
   );
 }
@@ -475,6 +529,11 @@ function Ferramentas({ agir, evento, figura, pontos }: {
           title="Ligar à próxima (L)" onClick={() => agir({ tipo: "ligadura" })}>Ligar</button>
         <button type="button" className="secundario" disabled={!ehNota} title="Apagar nota (Delete)"
           onClick={() => agir({ tipo: "apagar" })}>Apagar nota</button>
+        <button type="button" className="secundario" disabled={!ehNota}
+          title="Usa a pausa seguinte ou divide esta nota"
+          onClick={() => agir({ tipo: "adicionar", onde: "depois" })}>Adicionar nota</button>
+        <button type="button" className="secundario" title="Puxa as notas seguintes do compasso"
+          onClick={() => agir({ tipo: "remover" })}>Remover e puxar</button>
       </div>
       <div role="group" aria-label="Compassos">
         <button type="button" className="secundario" title="Nota anterior (←)"

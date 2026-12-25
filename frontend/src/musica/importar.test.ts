@@ -267,3 +267,15 @@ test("partes que se alternam são a mesma pauta com nomes diferentes", () => {
     + `<part id="P2"><measure>${QUATRO + pausa}</measure><measure>${DUAS}</measure></part></score-partwise>`;
   expect(notas(foto(duas).conteudo)).toEqual(["C5:1 D5:1 E5:1 F5:1", "C5:2 D5:2"]);
 });
+
+test("lugar de cada compasso na linha vem do desenho, e por igual sem ele", () => {
+  const { lugares } = foto(...porLinha.jingle88_limpa.leituras);
+  const quarta = lugares.filter((x) => x?.linha === 3);
+  expect(quarta[0]!.inicio).toBe(0);
+  expect(quarta.at(-1)!.fim).toBeCloseTo(1);
+  quarta.slice(1).forEach((x, k) => expect(x!.inicio).toBeCloseTo(quarta[k]!.fim));
+  const mudanca = foto(...porLinha.jingle88_limpa.leituras).conteudo.compassos.findIndex((c) => c.tempos === 3);
+  expect(lugares[mudanca]!.linha).toBe(3);
+  const l = porLinhas(linhaDe("", CHEIO, CHEIO));
+  expect(foto(l, l).lugares.map((x) => [x!.inicio, x!.fim])).toEqual([[0, 0.5], [0.5, 1]]);
+});

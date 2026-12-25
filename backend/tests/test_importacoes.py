@@ -87,7 +87,7 @@ def test_foto_vira_partitura_e_guarda_o_original(ambiente):
     job = ambiente.enviar(foto)
     r = ambiente.esperar(job, "pronta")
     assert r["paginas"] == [{"nome": "foto0.jpg", "tipo": "imagem", "erro": None, "leituras": [XML],
-                             "linhas": 0, "desatualizada": False}]
+                             "linhas": [], "desatualizada": False}]
     api = ambiente.api
     assert (ambiente.banco.parent / "importacoes" / str(job) / "pagina_0" / "original").read_bytes() == foto
     assert api.get(f"/api/importacoes/{job}/paginas/0/imagem").headers["content-type"] == "image/jpeg"
@@ -126,9 +126,17 @@ def test_recorte_de_cada_linha(ambiente):
     job = ambiente.enviar(em_bytes(pauta()))
     ambiente.esperar(job, "pronta")
     pasta = ambiente.banco.parent / "importacoes" / str(job) / "pagina_0"
-    _guardar_linhas(pasta, [np.full((9, 9), 255, np.uint8)] * 3)
-    _guardar_linhas(pasta, [np.full((9, 9), 255, np.uint8)] * 2)
-    assert ambiente.esperar(job, "pronta")["paginas"][0]["linhas"] == 2
+    img = desenhar_pautas([300, 700, 1100])
+    metade = np.diag([1 / img.shape[1], 1 / img.shape[0], 1.0])
+    tiras = separar_linhas(img, 20)
+    _guardar_linhas(pasta, tiras, metade, 20)
+    _guardar_linhas(pasta, tiras[:2], metade, 20)
+    linhas = ambiente.esperar(job, "pronta")["paginas"][0]["linhas"]
+    assert len(linhas) == 2
+    assert linhas[0]["quadro"][0] == pytest.approx([100 / 1600, 260 / img.shape[0]], abs=0.01)
+    assert 0 < linhas[0]["inicio"] < 0.1 < 0.9 < linhas[0]["fim"] < 1
+    (pasta / "linhas.json").unlink()  # como na versão anterior do leitor
+    assert [x["quadro"] for x in ambiente.esperar(job, "pronta")["paginas"][0]["linhas"]] == [None, None]
     url = f"/api/importacoes/{job}/paginas/0/linhas"
     assert ambiente.api.get(f"{url}/1").headers["content-type"] == "image/png"
     assert ambiente.api.get(f"{url}/2").status_code == 404
@@ -152,6 +160,20 @@ def test_localiza_so_o_que_tem_cinco_linhas():
     assert len(tiras) == 3
     # A clave encosta no começo da pauta: ele tem de estar inteiro no recorte.
     assert all(x <= 100 for x, _, _, _ in pautas)
+
+
+def test_posicao_volta_para_a_foto_torta():
+    folha = cv2.cvtColor(desenhar_pautas([300, 700, 1100]), cv2.COLOR_GRAY2BGR)
+    alt, larg = folha.shape[:2]
+    cantos = np.float32([[180, 150], [1500, 90], [1620, 1350], [100, 1290]])
+    m = cv2.getPerspectiveTransform(np.float32([[0, 0], [larg, 0], [larg, alt], [0, alt]]), cantos)
+    foto = cv2.warpPerspective(folha, m, (1750, 1450), borderValue=(60, 60, 60))
+    versoes, para_original = preparar(Image.fromarray(foto))
+    e = round(espaco_da_pauta(versoes[0]))
+    x, y, _, _ = separar_linhas(versoes[0], e)[1].caixa
+    achado = cv2.perspectiveTransform(np.float64([[[x, y]]]), para_original)[0, 0] * [1750, 1450]
+    esperado = cv2.perspectiveTransform(np.float32([[[100, 700]]]), m)[0, 0]
+    assert np.abs(achado - esperado).max() < 25
 
 
 def test_pautas_ligadas_como_no_piano_nao_sao_separadas():
@@ -225,7 +247,7 @@ def test_mede_e_normaliza_a_pauta(espaco):
     import numpy as np
     img = pauta(espaco, (1000, 900))
     assert espaco_da_pauta(np.array(img.convert("L"))) == pytest.approx(espaco, abs=0.3)
-    assert espaco_da_pauta(preparar(img)[0]) == pytest.approx(20, abs=0.6)
+    assert espaco_da_pauta(preparar(img)[0][0]) == pytest.approx(20, abs=0.6)
 
 
 def test_imagem_sem_pauta_e_recusada():

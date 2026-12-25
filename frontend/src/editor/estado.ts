@@ -2,8 +2,9 @@
 
 import { alteracaoDaArmadura, alturaMaisProxima, midi, moverGrau } from "../musica/alturas";
 import {
-  SILENCIO, alternarLigadura, alternarTercina, colocar, definirAltura, definirBpm,
+  SILENCIO, adicionarNota, alternarLigadura, alternarTercina, colocar, definirAltura, definirBpm,
   definirDigitacao, definirSom, definirTonalidade, eventoEm, inserirCompasso, removerCompasso,
+  removerNota,
 } from "../musica/edicao";
 import { ehQuialtera } from "../musica/tempo";
 import {
@@ -35,6 +36,9 @@ export type Acao =
   | { tipo: "selecionar"; posicao: Posicao }
   | { tipo: "mover"; passos: 1 | -1 }
   | { tipo: "letra"; letra: Letra }
+  | { tipo: "trocar"; letra: Letra }
+  | { tipo: "adicionar"; onde: "antes" | "depois" }
+  | { tipo: "remover" }
   | { tipo: "pausa" }
   | { tipo: "apagar" }
   | { tipo: "figura"; figura: Figura }
@@ -152,6 +156,19 @@ function aplicar(e: EstadoEditor, a: Acao): EstadoEditor {
     }
     case "letra":
       return escrever(e, a.letra);
+    case "trocar": {
+      // Muda só o som, sem avançar: a mais próxima da nota atual, ou da anterior numa pausa.
+      const { altura } = eventoEm(conteudo, c, i);
+      return mudar(e, definirAltura(conteudo, c, i, alturaMaisProxima(
+        a.letra, conteudo.compassos[c]!.quintas, altura ? midi(altura) : midiAnterior(e))));
+    }
+    case "adicionar": {
+      const novo = adicionarNota(conteudo, c, i, a.onde);
+      const selecao = { c, i: a.onde === "depois" ? i + 1 : i };
+      return sincronizar({ ...mudar(e, novo), selecao, noFim: false });
+    }
+    case "remover":
+      return mudar(e, removerNota(conteudo, c, i));
     case "pausa":
       return escrever(e, null);
     case "apagar":

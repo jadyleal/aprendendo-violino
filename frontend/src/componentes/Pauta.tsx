@@ -25,6 +25,19 @@ interface Props {
   /** Compassos a conferir, marcados na pauta. */
   duvidas?: ReadonlySet<number>;
   rotulo?: string;
+  /** Desenha só estes compassos, do primeiro ao último. */
+  trecho?: readonly [number, number] | null;
+}
+
+/** Só os compassos do trecho, sem ligadura solta no fim. */
+function recortar(conteudo: Conteudo, [primeiro, ultimo]: readonly [number, number]): Conteudo {
+  const compassos = conteudo.compassos.slice(primeiro, ultimo + 1);
+  return {
+    ...conteudo, andamentos: primeiro ? [] : conteudo.andamentos,
+    compassos: compassos.map((c, k) => (k < compassos.length - 1 ? c : {
+      ...c, eventos: c.eventos.map((e, i) => (i < c.eventos.length - 1 ? e : { ...e, ligada: false })),
+    })),
+  };
 }
 
 const NENHUMA: ReadonlySet<number> = new Set();
@@ -33,15 +46,19 @@ const chave = (p: Posicao) => `${p.c}/${p.i}`;
 
 export function Pauta({
   conteudo, digitacoes, selecao, aoSelecionar, compacta = false, fixa = false, duvidas = NENHUMA,
-  rotulo = "Partitura. As notas também estão na lista do compasso, abaixo.",
+  rotulo = "Partitura. As notas também estão na lista do compasso, abaixo.", trecho = null,
 }: Props) {
   const area = useRef<HTMLDivElement>(null);
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);
   const [pronto, setPronto] = useState(false);
   const [erro, setErro] = useState(false);
-  const xml = useMemo(() => gerarMusicXml(conteudo, digitacoes), [conteudo, digitacoes]);
-  const atual = useRef({ digitacoes, selecao, duvidas });
-  atual.current = { digitacoes, selecao, duvidas };
+  const primeiro = trecho?.[0] ?? 0;
+  const ultimo = trecho?.[1] ?? conteudo.compassos.length - 1;
+  const xml = useMemo(() => gerarMusicXml(
+    recortar(conteudo, [primeiro, ultimo]), digitacoes.slice(primeiro, ultimo + 1), primeiro + 1),
+  [conteudo, digitacoes, primeiro, ultimo]);
+  const atual = useRef({ digitacoes, selecao, duvidas, primeiro });
+  atual.current = { digitacoes, selecao, duvidas, primeiro };
 
   useEffect(() => {
     let vivo = true;
@@ -56,7 +73,7 @@ export function Pauta({
         drawMeasureNumbersOnlyAtSystemStart: true,
         onRender: () => {
           if (!vivo || !osmd.current || !area.current) return;
-          decorar(osmd.current, atual.current.digitacoes);
+          decorar(osmd.current, atual.current.digitacoes, atual.current.primeiro);
           marcar(area.current, atual.current.duvidas);
           destacar(area.current, atual.current.selecao);
         },
@@ -116,8 +133,11 @@ export function Pauta({
 }
 
 /** Pinta cada nota com a cor da corda e cria uma área de toque em volta dela. */
-function decorar(osmd: OpenSheetMusicDisplay, digitacoes: (NotaDigitada | null)[][]) {
-  osmd.GraphicSheet.MeasureList.forEach((pautas, c) => {
+function decorar(
+  osmd: OpenSheetMusicDisplay, digitacoes: (NotaDigitada | null)[][], primeiro: number,
+) {
+  osmd.GraphicSheet.MeasureList.forEach((pautas, k) => {
+    const c = primeiro + k;
     const notas = pautas[0]?.staffEntries.flatMap((x) =>
       x.graphicalVoiceEntries.flatMap((v) => v.notes)) ?? [];
     notas.forEach((n, i) => {

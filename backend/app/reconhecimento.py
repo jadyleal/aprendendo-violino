@@ -8,6 +8,7 @@ leituras é o motor musical.
 
 import atexit
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -17,6 +18,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 import cv2
 import numpy as np
@@ -113,14 +115,15 @@ def _achar_folha(img: np.ndarray) -> np.ndarray | None:
     return np.float32([p[soma.argmin()], p[dif.argmax()], p[soma.argmax()], p[dif.argmin()]])
 
 
-def _endireitar(img: np.ndarray, q: np.ndarray) -> np.ndarray:
+def _endireitar(img: np.ndarray, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """A folha vista de frente e a matriz que leva os pontos dela de volta à foto."""
     lado = lambda a, b: float(np.linalg.norm(q[a] - q[b]))
     larg, alt = int(max(lado(0, 1), lado(2, 3))), int(max(lado(0, 3), lado(1, 2)))
     m = cv2.getPerspectiveTransform(q, np.float32([[0, 0], [larg, 0], [larg, alt], [0, alt]]))
     img = cv2.warpPerspective(img, m, (larg, alt), flags=cv2.INTER_CUBIC, borderValue=255)
     borda = max(4, larg // 150)
     img[:borda], img[-borda:], img[:, :borda], img[:, -borda:] = 255, 255, 255, 255
-    return img
+    return img, np.linalg.inv(m)
 
 
 def _uniformizar(img: np.ndarray) -> np.ndarray:
@@ -161,12 +164,17 @@ def espaco_da_pauta(img: np.ndarray) -> float | None:
     return float(np.median(medidas)) if len(medidas) >= 4 else None
 
 
-def preparar(imagem: Image.Image) -> list[np.ndarray]:
-    """Devolve as versões da imagem que serão lidas."""
+def preparar(imagem: Image.Image) -> tuple[list[np.ndarray], np.ndarray]:
+    """As versões da imagem que serão lidas, e a matriz da primeira para a foto original.
+
+    Na foto, as posições vão de 0 a 1 em cada direção.
+    """
     img = np.array(imagem.convert("L"))
+    para_original = np.diag([1 / img.shape[1], 1 / img.shape[0], 1.0])
     folha = _achar_folha(img)
     if folha is not None:
-        img = _endireitar(img, folha)
+        img, volta = _endireitar(img, folha)
+        para_original = para_original @ volta
     img = _uniformizar(img)
     espaco = espaco_da_pauta(img)
     if espaco is None:
@@ -180,7 +188,8 @@ def preparar(imagem: Image.Image) -> list[np.ndarray]:
         if nitidez:
             v = cv2.addWeighted(v, 1.8, cv2.GaussianBlur(v, (0, 0), alvo / 12), -0.8, 0)
         versoes.append(v)
-    return versoes
+    escala = np.diag([img.shape[1] / versoes[0].shape[1], img.shape[0] / versoes[0].shape[0], 1.0])
+    return versoes, para_original @ escala
 
 
 # --- Linhas da pauta ----------------------------------------------------------
@@ -274,7 +283,18 @@ def _alargar(tira: np.ndarray, pauta_y: slice, espaco: int) -> np.ndarray:
     return np.hstack([tira[:, :x + k // 2], pedaco, tira[:, x + k // 2:]])
 
 
-def separar_linhas(img: np.ndarray, espaco: int) -> list[np.ndarray]:
+class Tira(NamedTuple):
+    imagem: np.ndarray
+    #: Começo e fim da pauta no recorte, de 0 a 1.
+    inicio: float
+    fim: float
+    #: Recebeu um trecho vazio: as posições no recorte não valem na foto.
+    alargada: bool
+    #: Pauta na imagem tratada: x, y, largura e altura.
+    caixa: tuple[int, int, int, int]
+
+
+def separar_linhas(img: np.ndarray, espaco: int) -> list[Tira]:
     """Uma imagem por linha da pauta; vazio quando as pautas não são independentes."""
     pautas = localizar_pautas(img, espaco)
     if any(_unidas(img, a, b, espaco) for a, b in zip(pautas, pautas[1:])):
@@ -285,10 +305,16 @@ def separar_linhas(img: np.ndarray, espaco: int) -> list[np.ndarray]:
         baixo = min(y + h + 6 * espaco, len(img) if i == len(pautas) - 1
                     else (y + h + pautas[i + 1][1]) // 2)
         # Começa junto com a pauta: a clave entra inteira e o nome do instrumento fica de fora.
-        tira = _aplainar(img[alto:baixo, max(0, x - espaco // 2): x + w + espaco // 2], espaco)
-        tira = _alargar(tira, slice(y - alto, y - alto + h), espaco)
-        tiras.append(cv2.copyMakeBorder(tira, 2 * espaco, 2 * espaco, 6 * espaco, 6 * espaco,
-                                        cv2.BORDER_CONSTANT, value=255))
+        esquerda = max(0, x - espaco // 2)
+        cortada = _aplainar(img[alto:baixo, esquerda: x + w + espaco // 2], espaco)
+        tira = _alargar(cortada, slice(y - alto, y - alto + h), espaco)
+        largura = tira.shape[1] + 12 * espaco
+        sobra = cortada.shape[1] - (x - esquerda + w)
+        tiras.append(Tira(
+            cv2.copyMakeBorder(tira, 2 * espaco, 2 * espaco, 6 * espaco, 6 * espaco,
+                               cv2.BORDER_CONSTANT, value=255),
+            (6 * espaco + x - esquerda) / largura, (largura - 6 * espaco - sobra) / largura,
+            tira.shape[1] != cortada.shape[1], (x, y, w, h)))
     return tiras
 
 
@@ -382,13 +408,22 @@ def _executar(exe: Path, pasta: Path, imagens: list[np.ndarray]) -> list[str | N
     return textos
 
 
-def _guardar_linhas(pasta: Path, tiras: list[np.ndarray]) -> None:
-    """Recortes de cada linha, para o usuário conferir de perto."""
+def _guardar_linhas(pasta: Path, tiras: list[Tira], para_original: np.ndarray, espaco: int) -> None:
+    """Recorte de cada linha e o lugar dela na foto, para o usuário conferir de perto."""
     pasta.mkdir(parents=True, exist_ok=True)
     for antiga in pasta.glob("linha_*.png"):
         antiga.unlink()
+    lugares = []
     for i, tira in enumerate(tiras[:100]):
-        cv2.imencode(".png", tira)[1].tofile(pasta / f"linha_{i:02}.png")
+        cv2.imencode(".png", tira.imagem)[1].tofile(pasta / f"linha_{i:02}.png")
+        x, y, w, h = tira.caixa
+        cima, baixo = y - 2 * espaco, y + h + 2 * espaco
+        cantos = np.float64([[[x, cima], [x + w, cima], [x + w, baixo], [x, baixo]]])
+        lugares.append({
+            "inicio": round(tira.inicio, 4), "fim": round(tira.fim, 4), "alargada": tira.alargada,
+            "quadro": cv2.perspectiveTransform(cantos, para_original)[0].clip(0, 1).round(4).tolist(),
+        })
+    (pasta / "linhas.json").write_text(json.dumps(lugares), encoding="utf-8")
 
 
 def reconhecer(dados: bytes, pasta: Path) -> list[str]:
@@ -400,13 +435,13 @@ def reconhecer(dados: bytes, pasta: Path) -> list[str]:
     exe = caminho_audiveris()
     if exe is None:
         raise ErroReconhecimento("O reconhecimento não está instalado neste computador.")
-    versoes = preparar(abrir_imagem(dados))
+    versoes, para_original = preparar(abrir_imagem(dados))
     # A escala pode ter ficado menor que a pedida, por causa do limite de pixels.
-    tiras = [separar_linhas(v, round(espaco_da_pauta(v) or alvo))
-             for v, (alvo, _) in zip(versoes, VARIANTES)]
+    espacos = [round(espaco_da_pauta(v) or alvo) for v, (alvo, _) in zip(versoes, VARIANTES)]
+    tiras = [separar_linhas(v, e) for v, e in zip(versoes, espacos)]
     por_linhas = bool(tiras[0]) and len({len(x) for x in tiras}) == 1
-    _guardar_linhas(pasta, tiras[0] if por_linhas else [])
-    trabalhos = [*tiras, [versoes[0]]] if por_linhas else [[v] for v in versoes]
+    _guardar_linhas(pasta, tiras[0] if por_linhas else [], para_original, espacos[0])
+    trabalhos = [*([t.imagem for t in x] for x in tiras), [versoes[0]]] if por_linhas else [[v] for v in versoes]
     simultaneos = max(1, min(len(trabalhos), (os.cpu_count() or 2) // 2))
     with ThreadPoolExecutor(simultaneos) as grupo:
         lidos = list(grupo.map(

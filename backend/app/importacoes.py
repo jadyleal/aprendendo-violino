@@ -23,11 +23,21 @@ MAX_PAGINAS = 20
 MAX_BYTES = 40_000_000
 MAX_LADO_VISUALIZACAO = 2200
 #: Muda quando o leitor de fotos melhora: o que foi lido antes pode ser lido de novo.
-VERSAO_LEITOR = 2
+VERSAO_LEITOR = 3
 
 log = logging.getLogger("uvicorn.error")
 
 Estado = Literal["recebendo", "na_fila", "processando", "pronta", "falhou", "concluida"]
+
+
+class LinhaDaFoto(BaseModel):
+    """Uma linha da partitura. Posições de 0 a 1."""
+    #: Começo e fim da pauta no recorte.
+    inicio: float = 0.05
+    fim: float = 0.95
+    alargada: bool = False
+    #: Cantos na foto original: em sentido horário, a partir do superior esquerdo.
+    quadro: list[tuple[float, float]] | None = None
 
 
 class Pagina(BaseModel):
@@ -36,8 +46,8 @@ class Pagina(BaseModel):
     erro: str | None
     #: MusicXML de cada leitura; vazio enquanto não estiver pronta.
     leituras: list[str] = []
-    #: Quantas linhas da partitura têm recorte para conferir de perto.
-    linhas: int = 0
+    #: Linhas da partitura que têm recorte para conferir de perto.
+    linhas: list[LinhaDaFoto] = []
     #: A foto foi lida por uma versão anterior do leitor.
     desatualizada: bool = False
 
@@ -117,7 +127,7 @@ class Importacoes:
         pagina = Pagina(nome=p["file_name"], tipo=p["kind"], erro=p["error"])
         if pronta:
             versao, pagina.leituras = self._leituras(job_id, p["idx"])
-            pagina.linhas = len(list(self._pasta(job_id, p["idx"]).glob("linha_*.png")))
+            pagina.linhas = self._linhas(job_id, p["idx"])
             pagina.desatualizada = (
                 p["kind"] == "imagem" and bool(pagina.leituras) and versao < VERSAO_LEITOR)
         return pagina
@@ -275,6 +285,14 @@ class Importacoes:
             return VERSAO_LEITOR, []
         dados = json.loads(arquivo.read_text(encoding="utf-8"))
         return (1, dados) if isinstance(dados, list) else (dados["versao"], dados["leituras"])
+
+    def _linhas(self, job_id: int, idx: int) -> list[LinhaDaFoto]:
+        pasta = self._pasta(job_id, idx)
+        arquivo = pasta / "linhas.json"
+        if arquivo.is_file():
+            return [LinhaDaFoto(**x) for x in json.loads(arquivo.read_text(encoding="utf-8"))]
+        # A segunda versão do leitor guardava só os recortes.
+        return [LinhaDaFoto() for _ in pasta.glob("linha_*.png")]
 
     @staticmethod
     def _job(con: sqlite3.Connection, job_id: int) -> sqlite3.Row:

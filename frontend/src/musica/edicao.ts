@@ -129,6 +129,67 @@ export function colocar(
   ]);
 }
 
+const recusarTercina = (e: Evento) => {
+  if (ehQuialtera(e)) throw new ErroMusical("Desfaça a tercina antes de mexer nesta nota.");
+};
+
+/** Coloca os eventos um depois do outro a partir de `inicio`. */
+function emSequencia(eventos: Evento[], inicio: number): Evento[] {
+  let t = inicio;
+  return eventos.map((e) => {
+    const novo = { ...e, inicio: t };
+    t += e.duracao;
+    return novo;
+  });
+}
+
+/**
+ * Acrescenta uma nota igual ao lado da escolhida. O tempo vem das pausas que houver
+ * depois; sem pausa bastante, as duas dividem a duração da nota escolhida.
+ */
+export function adicionarNota(
+  conteudo: Conteudo, c: number, i: number, onde: "antes" | "depois",
+): Conteudo {
+  const compasso = conteudo.compassos[c]!;
+  const e = eventoEm(conteudo, c, i);
+  if (!e.altura) throw new ErroMusical("Escolha uma nota para trocar esta pausa por ela.");
+  recusarTercina(e);
+  const nova: Evento = { ...e, digitacao: null, ligada: false };
+  const par = (x: Evento, y: Evento) => (onde === "antes" ? [y, x] : [{ ...x, ligada: false }, y]);
+  const antes = compasso.eventos.slice(0, i);
+  const resto = compasso.eventos.slice(i + 1);
+  const pausa = (x: Evento) => !x.altura && !ehQuialtera(x);
+  if (resto.filter(pausa).reduce((s, x) => s + x.duracao, 0) >= e.duracao) {
+    let falta = e.duracao;
+    const eventos = emSequencia([...antes, ...par(e, nova)], 0);
+    let t = e.inicio + 2 * e.duracao;
+    for (const x of resto) {
+      const tirar = pausa(x) ? Math.min(falta, x.duracao) : 0;
+      falta -= tirar;
+      const fim = t + x.duracao - tirar;
+      eventos.push(...(tirar ? preencherComPausas(t, fim, compasso) : [{ ...x, inicio: t }]));
+      t = fim;
+    }
+    return trocarEventos(conteudo, c, eventos);
+  }
+  const menor = FIGURAS[FIGURAS.indexOf(e.figura) + 1];
+  if (!menor) throw new ErroMusical("Não há espaço para mais uma nota neste compasso.");
+  const metade = { figura: menor, duracao: e.duracao / 2 };
+  return trocarEventos(conteudo, c, emSequencia(
+    [...antes, ...par({ ...e, ...metade }, { ...nova, ...metade }), ...resto], 0));
+}
+
+/** Tira a nota ou pausa e puxa as seguintes; o tempo que sobra vira pausa no fim. */
+export function removerNota(conteudo: Conteudo, c: number, i: number): Conteudo {
+  const compasso = conteudo.compassos[c]!;
+  const e = eventoEm(conteudo, c, i);
+  recusarTercina(e);
+  return trocarEventos(conteudo, c, [
+    ...emSequencia(compasso.eventos.filter((x) => x !== e), 0),
+    ...preencherComPausas(compasso.duracao - e.duracao, compasso.duracao, compasso),
+  ]);
+}
+
 export function alternarLigadura(conteudo: Conteudo, c: number, i: number): Conteudo {
   const e = eventoEm(conteudo, c, i);
   const novo = definirSom(conteudo, c, i, { ...e, ligada: !e.ligada });
@@ -172,7 +233,8 @@ const inicioDoCompasso = (conteudo: Conteudo, c: number) =>
 
 /** Insere um compasso vazio depois do compasso c. */
 export function inserirCompasso(conteudo: Conteudo, c: number): Conteudo {
-  const novo = compassoVazio(conteudo.compassos[c]!);
+  const { setor } = conteudo.compassos[c]!;
+  const novo = { ...compassoVazio(conteudo.compassos[c]!), ...(setor !== undefined && { setor }) };
   const ponto = inicioDoCompasso(conteudo, c + 1);
   return {
     ...conteudo,
