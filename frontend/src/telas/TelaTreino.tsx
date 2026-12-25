@@ -39,6 +39,7 @@ export function TelaTreino({ partitura, tom }: {
   const proxima = execucao.notas[indiceEm(execucao.notas, evento.inicio) + 1];
   const bpm = partitura.andamentos.filter((_, k) =>
     k === 0 || inicioDoAndamento(partitura, execucao, k) <= evento.inicio + 1e-6).at(-1)!.bpm;
+  const altas = execucao.notas.filter((n) => (n.digitada?.digitacao?.posicao ?? 1) > 1).length;
   const semSolucao = execucao.notas.filter((n) => !n.digitada?.digitacao).length;
 
   const { alternar, irPara } = t;
@@ -112,7 +113,8 @@ export function TelaTreino({ partitura, tom }: {
           <span className="suave">{nota ? "Nota" : "Pausa"}</span>{" "}
           <strong>{nota ? nomeAltura(nota.altura) : "—"}</strong>{" "}
           {nota && (nota.digitada?.digitacao
-            ? `${descreverDigitacao(nota.digitada.digitacao)} · 1ª posição` : "sem digitação")}
+            ? `${descreverDigitacao(nota.digitada.digitacao)}${
+              nota.digitada.digitacao.posicao === 1 ? ", 1ª posição" : ""}` : "sem digitação")}
         </p>
         <p className="suave">
           Compasso {evento.c + 1} de {ultimo}
@@ -150,10 +152,16 @@ export function TelaTreino({ partitura, tom }: {
       )}
       {falhou && <p className="erro">O tempo deste treino ainda não foi salvo. Vou tentar de novo.</p>}
       {t.erroSom && <p className="erro" role="alert">O navegador não liberou o som. Toque de novo.</p>}
+      {altas > 0 && (
+        <p className="suave">
+          {altas === 1 ? "1 nota não cabe" : `${altas} notas não cabem`} na primeira posição: nelas,
+          a pista mostra a posição da mão junto do dedo (por exemplo, 3ª).
+        </p>
+      )}
       {semSolucao > 0 && (
         <p className="erro">
-          {semSolucao === 1 ? "1 nota está" : `${semSolucao} notas estão`} fora da primeira
-          posição e {semSolucao === 1 ? "aparece" : "aparecem"} com “?”.
+          {semSolucao === 1 ? "1 nota está" : `${semSolucao} notas estão`} fora do alcance
+          do violino e {semSolucao === 1 ? "aparece" : "aparecem"} com “?”.
         </p>
       )}
 

@@ -1,6 +1,6 @@
 /** Leva a música para outro tom. Nunca altera a partitura recebida. */
 
-import { LETRAS, MIDI_MAX, MIDI_MIN, alteracaoDaArmadura, grau, midi } from "./alturas";
+import { LETRAS, MIDI_ESCRITA_MAX, MIDI_MAX, MIDI_MIN, alteracaoDaArmadura, grau, midi } from "./alturas";
 import type { Altura, Conteudo, Modo } from "./tipos";
 
 /** Os doze tons, de Dó a Si, na grafia mais simples. */
@@ -13,15 +13,21 @@ const modulo = (n: number, m: number) => ((n % m) + m) % m;
 const alturas = (c: Conteudo) =>
   c.compassos.flatMap((m) => m.eventos.flatMap((e) => (e.altura ? [midi(e.altura)] : [])));
 
-/** Semitons até o novo tom, na oitava com mais notas ao alcance e, no empate, a mais próxima. */
+/**
+ * Semitons até o novo tom, na oitava em que tudo se toca, com mais notas na primeira
+ * posição e, no empate, a mais próxima.
+ */
 function escolherSemitons(sons: number[], diferenca: number): { semitons: number; fora: number } {
   const base = modulo(7 * diferenca, 12);
+  const contar = (semitons: number, maximo: number) =>
+    sons.filter((s) => s + semitons < MIDI_MIN || s + semitons > maximo).length;
   return [base, base - 12, base + 12, base - 24]
     .map((semitons) => ({
-      semitons, fora: sons.filter((s) => s + semitons < MIDI_MIN || s + semitons > MIDI_MAX).length,
+      semitons, fora: contar(semitons, MIDI_MAX), impossiveis: contar(semitons, MIDI_ESCRITA_MAX),
     }))
-    .reduce((a, b) => b.fora < a.fora
-      || (b.fora === a.fora && Math.abs(b.semitons) < Math.abs(a.semitons)) ? b : a);
+    .reduce((a, b) => b.impossiveis < a.impossiveis || (b.impossiveis === a.impossiveis
+      && b.fora < a.fora)
+      || (b.impossiveis === a.impossiveis && b.fora === a.fora && Math.abs(b.semitons) < Math.abs(a.semitons)) ? b : a);
 }
 
 function moverAltura(a: Altura, graus: number, semitons: number): Altura {

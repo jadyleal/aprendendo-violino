@@ -297,8 +297,8 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
       )}
       {semSolucao > 0 && (
         <p className="erro">
-          {semSolucao === 1 ? "1 nota está" : `${semSolucao} notas estão`} fora da primeira
-          posição e sem digitação.
+          {semSolucao === 1 ? "1 nota está" : `${semSolucao} notas estão`} fora do alcance
+          do violino e sem digitação.
         </p>
       )}
 
@@ -463,7 +463,7 @@ function Detalhes({ evento, nota, quintas, prolongamento, agir }: {
       <p>
         <strong>{nomeAltura(evento.altura)}</strong>, {nomeDuracao(evento)}
         {evento.ligada && ", ligada à próxima"}
-        {nota?.digitacao && `: ${descreverDigitacao(nota.digitacao)}, primeira posição`}.
+        {nota?.digitacao && `: ${descreverDigitacao(nota.digitacao)}${nota.digitacao.posicao === 1 ? ", primeira posição" : ""}`}.
         {acidente && ` ${acidente}`}
       </p>
       {nota?.problema && <p className="erro">{nota.problema}</p>}

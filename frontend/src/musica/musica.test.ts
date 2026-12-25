@@ -110,10 +110,37 @@ describe("digitação", () => {
       expect(midi(a)).toBe(m);
       expect(candidatos(a).length).toBeGreaterThan(0);
     }
-    for (const fora of ["F#3", "C6"]) {
+    for (const fora of ["F#3", "F7"]) {
       const [r] = digitar(melodia([fora]).compassos)[0]!;
-      expect(r).toMatchObject({ digitacao: null, problema: "Fora da primeira posição." });
+      expect(r).toMatchObject({ digitacao: null, problema: "Fora do alcance do violino." });
     }
+  });
+  test("acima do Si5 usa a corda Mi em outra posição; até o Si5, nunca", () => {
+    for (let m = 55; m <= 100; m++) {
+      const letra = (["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][m % 12])!;
+      const opcoes = candidatos(nota(`${letra}${Math.floor(m / 12) - 1}`));
+      expect(opcoes.length).toBeGreaterThan(0);
+      expect(opcoes.every((d) => (m <= 83 ? d.posicao === 1 : d.posicao > 1 && d.corda === "mi"
+        && d.dedo > 0 && d.posicao <= 12))).toBe(true);
+    }
+    const terceira = (n: string) =>
+      candidatos(nota(n)).filter((d) => d.posicao === 3).map(descreverDigitacao);
+    expect(terceira("C6")).toEqual(["corda Mi, dedo 3, 3ª posição"]);
+    expect(terceira("C#6")).toContain("corda Mi, dedo 3 alto, 3ª posição");
+    expect(terceira("D6")).toEqual(["corda Mi, dedo 4, 3ª posição"]);
+  });
+  const maos = (notas: string[]) => digitar(melodia(notas).compassos).flat()
+    .filter((x) => x !== null).map((x) => `${x.digitacao!.posicao}/${x.digitacao!.dedo}`);
+  test("nota aguda isolada vai à posição usual mais baixa e a mão volta à primeira", () => {
+    expect(maos(["B5", "C6", "B5"])).toEqual(["1/4", "3/3", "1/4"]);
+    expect(maos(["A5", "D6", "G5"])).toEqual(["1/3", "3/4", "1/2"]);
+    expect(maos(["E6"])).toEqual(["4/4"]);
+  });
+  test("notas agudas seguidas ficam na mesma posição quando a mão alcança", () => {
+    expect(maos(["C#6", "D#6", "E6", "D#6"])).toEqual(["4/2", "4/3", "4/4", "4/3"]);
+    // Uma mudança só, em vez de passar pela terceira no caminho.
+    expect(maos(["A5", "C#6", "D#6"])).toEqual(["1/3", "4/2", "4/3"]);
+    expect(maos(["E6", "D#6", "C#6", "B5"])).toEqual(["4/4", "4/3", "4/2", "1/4"]);
   });
   test("prefere corda solta e respeita a escolha manual", () => {
     const c = melodia(["G4", "A4", "G4"]);
@@ -187,4 +214,10 @@ test("MusicXML é bem formado e descreve ligadura, tercina e digitação", () =>
   expect(doc.querySelectorAll("tuplet")).toHaveLength(2);
   expect([...doc.querySelectorAll("fingering")].map((f) => f.textContent)).toEqual(["2↑", "0", "0", "0", "1"]);
   expect([...doc.querySelectorAll("lyric text")].map((f) => f.textContent)).toEqual(["Ré", "Lá"]);
+});
+
+test("a partitura avisa quando a mão muda de posição e quando volta", () => {
+  const c = melodia(["B5", "C6", "D6", "E5"]);
+  const xml = gerarMusicXml(c, digitar(c.compassos));
+  expect([...xml.matchAll(/<text>(.*?)<\/text>/g)].map((m) => m[1])).toEqual(["Mi", "3ª", "1ª"]);
 });

@@ -45,6 +45,11 @@ const PAGINAS: Pagina[] = [
           violino (<strong>alto ↑</strong>). Na corda Ré, por exemplo, Fá usa o dedo 2 baixo, e Fá♯, o 2 alto.
         </p>
         <p>O dedo 4 normal dá a mesma nota da próxima corda solta.</p>
+        <p>
+          Notas mais agudas que o Si5 não cabem na primeira posição. Para elas, a mão sobe pela corda
+          Mi, e o app mostra a posição junto do dedo: <strong>3ª</strong> é a terceira posição, em que
+          o dedo 1 toca o Lá5.
+        </p>
       </>
     ),
   },

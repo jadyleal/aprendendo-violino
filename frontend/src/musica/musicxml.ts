@@ -32,6 +32,7 @@ export function gerarMusicXml(
   let absoluto = 0;
   let vemLigada = false;
   let cordaAnterior: Corda | null = null;
+  let posicaoAnterior = 1;
   let formula = "";
   let armadura = "";
 
@@ -79,9 +80,15 @@ export function gerarMusicXml(
         notacoes += `<technical><fingering placement="above">${textoDedo(nota)}</fingering></technical>`;
       if (notacoes) xml += `<notations>${notacoes}</notations>`;
       const corda = nota?.digitacao?.corda ?? null;
-      if (corda && corda !== cordaAnterior)
-        xml += `<lyric number="1"><syllabic>single</syllabic><text>${nomeCorda(corda)}</text></lyric>`;
+      const posicao = nota?.digitacao?.posicao ?? posicaoAnterior;
+      // Embaixo da nota, só o que mudou: a corda, a posição da mão ou as duas.
+      const mudou = [
+        corda && corda !== cordaAnterior ? nomeCorda(corda) : "",
+        posicao !== posicaoAnterior ? `${posicao}ª` : "",
+      ].filter(Boolean).join(" ");
+      if (mudou) xml += `<lyric number="1"><syllabic>single</syllabic><text>${mudou}</text></lyric>`;
       if (corda) cordaAnterior = corda;
+      posicaoAnterior = posicao;
       xml += "</note>";
       vemLigada = e.ligada;
     });

@@ -24,7 +24,7 @@ export function CampoTom({ original, erro, aoMudar, aoCorrigir }: {
           {opcoes.map((o) => (
             <option key={o.quintas} value={o.quintas}>
               {nomeTonalidade(o.quintas, modo)}
-              {o.fora > 0 && ` · ${o.fora} ${o.fora === 1 ? "nota" : "notas"} fora do alcance`}
+              {o.fora > 0 && ` · ${o.fora} ${o.fora === 1 ? "nota" : "notas"} fora da 1ª posição`}
             </option>
           ))}
         </select>

@@ -106,7 +106,7 @@ export function desenhar(g: CanvasRenderingContext2D, x: Execucao, q: Quadro) {
 
   function desenharNota(ctx: CanvasRenderingContext2D, n: NotaExecucao, ativa: boolean, passou: boolean) {
     const d = n.digitada?.digitacao ?? null;
-    // Sem digitação: acima da primeira posição, a nota só cabe na corda Mi.
+    // Sem digitação: a nota aguda demais fica na corda Mi; a grave demais, na Sol.
     const corda = d ? CORDAS.findIndex((c) => c.id === d.corda) : midi(n.altura) > MIDI_MAX ? 3 : 0;
     const cor = d ? COR_CORDA[d.corda] : COR_PROBLEMA;
     const esp = Math.min(faixa * 0.72, q.grande ? 84 : 60);
@@ -134,6 +134,8 @@ export function desenhar(g: CanvasRenderingContext2D, x: Execucao, q: Quadro) {
     ctx.fillStyle = ativa ? "#04060f" : "#ffffff";
     const dedo = n.digitada ? textoDedo(n.digitada) : "?";
     const corpo = Math.min(esp * 0.62, q.grande ? 40 : 30);
+    const posicao = d && d.posicao > 1 ? `${d.posicao}ª` : "";
+    const corpoPosicao = q.grande ? 17 : 13;
     const reservado = vertical ? ROTULO_VERTICAL : ROTULO_HORIZONTAL;
     const visivel = Math.min(Math.max(0, reservado - a), Math.max(0, tam - corpo * 1.5));
     if (vertical) {
@@ -141,7 +143,13 @@ export function desenhar(g: CanvasRenderingContext2D, x: Execucao, q: Quadro) {
       const base = r[1] + r[3] - visivel;
       ctx.textAlign = "center";
       ctx.font = `800 ${Math.min(corpo, tam * 0.8)}px ${FONTE}`;
-      ctx.fillText(dedo, x0, base - Math.min(tam / 2, corpo * 0.72));
+      ctx.fillText(dedo, posicao ? x0 - corpo * 0.3 : x0, base - Math.min(tam / 2, corpo * 0.72));
+      if (posicao) {
+        ctx.font = `700 ${corpoPosicao}px ${FONTE}`;
+        ctx.textAlign = "right";
+        ctx.fillText(posicao, r[0] + esp - 5, base - Math.min(tam / 2, corpo * 0.72));
+        ctx.textAlign = "center";
+      }
       if (tam - visivel > corpo + 26) {
         ctx.font = `600 ${q.grande ? 17 : 14}px ${FONTE}`;
         ctx.fillText(nomeAltura(n.altura), x0, base - corpo * 1.25 - 8);
@@ -152,6 +160,10 @@ export function desenhar(g: CanvasRenderingContext2D, x: Execucao, q: Quadro) {
       const w = ctx.measureText(dedo).width;
       const x0 = a + visivel + Math.min(10, Math.max(2, (tam - w) / 2));
       ctx.fillText(dedo, x0, b + esp / 2 + 1);
+      if (posicao) {
+        ctx.font = `700 ${corpoPosicao}px ${FONTE}`;
+        ctx.fillText(posicao, x0, b + esp - corpoPosicao * 0.7);
+      }
       ctx.font = `600 ${q.grande ? 18 : 15}px ${FONTE}`;
       const nome = nomeAltura(n.altura);
       if (tam - visivel > w + ctx.measureText(nome).width + 24) ctx.fillText(nome, x0 + w + 8, b + esp / 2 + 1);

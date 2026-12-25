@@ -10,8 +10,8 @@ const SINAIS: Record<string, string> = { "-2": "♭♭", "-1": "♭", "0": "", "
 /** Extensão da primeira posição: do Sol solto ao quarto dedo na corda Mi. */
 export const MIDI_MIN = 55;
 export const MIDI_MAX = 83;
-/** Até onde se pode escrever: Mi7, o fim do espelho. Acima de MIDI_MAX não há digitação. */
-const MIDI_ESCRITA_MAX = 100;
+/** Até onde se pode escrever: Mi7, o fim do espelho. Acima de MIDI_MAX a mão muda de posição. */
+export const MIDI_ESCRITA_MAX = 100;
 
 export const midi = (a: Altura) => (a.oitava + 1) * 12 + SEMITONS[a.letra] + a.alteracao;
 

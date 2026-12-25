@@ -10,7 +10,7 @@ Aplicação pessoal de aprendizado de violino inspirada em jogos musicais. Compu
 - Velocidade ajustável, contagem inicial, pausa, modo contínuo, passo a passo e repetição de trechos.
 - Importar também arquivos MusicXML. PDF fica para depois.
 - Acesso pela rede local protegido por PIN, sem contas.
-- Primeira posição como padrão e única ativa na primeira versão; outras posições aparecem como indisponíveis até terem regras validadas.
+- Primeira posição sempre que a nota couber nela; posições altas só para as notas acima do Si5 (pedido do usuário em 25/12/2026).
 - Escolha do tom em que cada música é tocada, sem alterar a partitura original.
 - Biblioteca, favoritos, retomada e histórico de prática.
 - Excluir músicas, com confirmação. Cópia de segurança e restauração em um arquivo.

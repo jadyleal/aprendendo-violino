@@ -20,10 +20,11 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | Leitor de fotos mais preciso e conferência por linha (pedido em 22/12/2026) | Implementada; aguardando avaliação do usuário |
 | Conferência por setores, com destaque na foto, e menu da nota (pedido do usuário) | Implementada; aguardando avaliação do usuário |
 | Notas agudas: escrita acima do Si5 e leitura de partituras como A Primavera (pedido em 25/12/2026) | Implementada; aguardando avaliação do usuário |
+| Dedo e posição para notas acima do Si5, com prioridade à primeira posição (pedido em 25/12/2026) | Implementada; aguardando avaliação do usuário |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
-- Só a primeira posição na primeira versão; as demais aparecem como indisponíveis.
+- Só a primeira posição na primeira versão. **Mudou em 25/12/2026:** a primeira tem prioridade e, quando a nota não cabe nela, o app usa a posição alta possível.
 - Importar também MusicXML. PDF fica para depois.
 - PIN simples para acesso pela rede, sem contas.
 - Testar o Audiveris antes da etapa 4, com músicas de Natal.
@@ -80,7 +81,8 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 
 ## Notas agudas: decisões e verificação
 - O editor escreve até o Mi7. Antes, os botões e teclas das notas paravam no Si5, o fim da primeira posição. A letra digitada vira a nota mais próxima da anterior, em toda a extensão: depois de Lá5, Dó é o Dó6.
-- A digitação continua só na primeira posição, como decidido. Notas acima dela tocam, aparecem na pauta e, na pista, ficam na corda Mi com "?". A terceira posição depende de aprovação do usuário.
+- Até o Si5, a digitação é sempre na primeira posição. Acima dele, vai à corda Mi em posição alta (`DEDO_UM` em `digitacao.ts`), com a posição escrita na pista e sob a pauta ("3ª"; "1ª" na volta). Notas agudas seguidas ficam na mesma posição quando dá. As regras seguem o molde da primeira posição e foram conferidas por testes, não por um professor.
+- Na mudança de tom, a oitava evita primeiro notas impossíveis e depois notas fora da primeira posição.
 - Causa principal dos erros de leitura: linhas suplementares e barras de colcheia eram confundidas com linhas da pauta, e o aplicativo entortava uma imagem reta ao tentar aplainá-la. Agora a pauta é seguida pelo conjunto de cinco linhas, sem saltos.
 - São quatro versões por linha, duas em cinza e duas em preto e branco, mais a página inteira. O preto e branco separa melhor as barras de semicolcheia; o cinza preserva imagens pequenas. `VERSAO_LEITOR` 4.
 - Quando nenhuma leitura fecha um compasso, as durações de várias podem se completar; sempre com aviso. Também ficam marcados: altura divergente em linha suplementar, compasso em que nada foi lido e linha sem armadura reconhecida.
