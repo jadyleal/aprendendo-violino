@@ -1,8 +1,8 @@
 # Progresso
 Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa.
 
-**Última atualização:** 25/12/2026
-**Situação:** primeira versão completa. Conferência por setores e menu da nota (pedidos pelo usuário) implementados e testados; aguardando a avaliação do usuário.
+**Última atualização:** 26/12/2026
+**Situação:** primeira versão completa. Redesenho em 3D de todas as telas (etapa 13) implementado e testado; aguardando a avaliação do usuário. Código publicado em github.com/jadyleal/aprendendo-violino.
 
 ## Etapas
 | Etapa | Situação |
@@ -27,6 +27,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | 10. Teoria como constelação (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
 | 11. Violino em 3D com o lugar do dedo (aprovada em 26/12/2026) | Implementada; falta conferir as medidas em um violino real |
 | 12. Endereço seguro (HTTPS) para o microfone no celular (Android) | Implementada; falta validar em um celular real |
+| 13. Redesenho com universo 3D em todas as telas (pedido em 26/12/2026) | Implementada; aguardando avaliação do usuário |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -156,6 +157,20 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - O dedo impresso na partitura não é lido; a digitação vem do motor.
 - Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
 - Sem PDF e sem manuscritos. Um erro repetido em duas leituras limpas, em compasso que fecha, pode passar sem aviso.
+
+## Etapa 13: universo 3D em todas as telas
+Pedido: o app ainda tinha "cara de site", simples, sem 3D nem animações com profundidade.
+- **Um só desenho 3D fica atrás de tudo** (`frontend/src/universo/`): nebulosa em três profundidades, estrelas em volume e câmera que segue o mouse. Ao trocar de tela, o objeto antigo passa pela câmera e o novo vem do fundo.
+- **Um cenário por tela, com dados reais:** portal com uma folha por arquivo (importar, leitura e PIN); violino com pauta, sinais da armadura e pulsos no andamento (criar); um cristal por dia treinado (progresso); o planeta da música em órbita (página e editor) e o pouso nele (treino, em que o chão só anda enquanto a música toca); a estrela da lição (teoria).
+- A tela pede o cenário com `useCenario` e reserva o lugar com `Vitrine`. O objeto acompanha a rolagem e o tamanho.
+- Planetas e sol são calculados na placa de vídeo (`astros.ts`): o mesmo planeta aparece nítido na galáxia e no chão do treino.
+- Interface: vidro com espessura, painéis que inclinam com o mouse, teclas que afundam, menu de esferas. Letras Unbounded e Figtree (licença OFL), guardadas no projeto. O dourado passou a ser a cor da ação principal; as quatro cores continuam só das cordas.
+- Importar também aceita arrastar arquivos para a tela.
+- **Leveza:** a qualidade baixa sozinha se os quadros demoram (sem brilho difuso, depois com menos pixels). "Reduzir brilho e animações" congela tudo; sem WebGL, ficam o fundo plano e as barras.
+- **Corrigido no caminho:** a nebulosa em um programa só congelava a primeira abertura por 8 s; em duas passadas e com preparo em segundo plano, a tela aparece em cerca de 2 s com o navegador zerado. A redução de qualidade ignorava os quadros mais lentos.
+- Verificado: 230 testes da interface e 87 do backend; axe em 10 telas, no computador e em 390 px; 60 quadros/s em todas as telas na RTX 3060; gravação com 26 de 26 certas e 6 de 6 erros achados.
+- **Não verificado:** celular real e computador só com placa integrada.
+- Commits: autoria com o endereço anônimo do GitHub, a pedido do usuário. O histórico foi reescrito antes do primeiro envio.
 
 ## Etapa 12: microfone no celular
 - HTTP e HTTPS na mesma porta (`porta_dupla.py`): o primeiro byte da conexão diz qual é. Assim o endereço antigo continua valendo e o firewall não muda. O IP de quem liga é preservado, porque é ele que decide se o PIN é pedido.

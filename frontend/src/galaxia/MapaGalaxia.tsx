@@ -89,8 +89,16 @@ export function MapaGalaxia({ todas, visiveis, escolhida, aoEscolher, aoFalhar }
       e.preventDefault();
       cena.current?.aproximar(Math.exp(e.deltaY * 0.001));
     };
+    const apontar = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && !calmo())
+        cena.current?.apontar((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+    };
     alvo.addEventListener("wheel", rolar, { passive: false });
-    return () => alvo.removeEventListener("wheel", rolar);
+    addEventListener("pointermove", apontar);
+    return () => {
+      alvo.removeEventListener("wheel", rolar);
+      removeEventListener("pointermove", apontar);
+    };
   }, []);
 
   const parar = (sim: boolean) => {

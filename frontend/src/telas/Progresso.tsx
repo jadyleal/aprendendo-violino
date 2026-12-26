@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErroApi, type Historico, type Sessao, listarSessoes } from "../api";
+import { temWebGL } from "../galaxia/vista";
+import { Vitrine } from "../universo/Vitrine";
+import { useCenario } from "../universo/cenario";
 import { diaDe, duracaoTreino, resumir } from "../treino/historico";
 
 export function Progresso({ aoPerderAcesso }: { aoPerderAcesso: () => void }) {
@@ -17,6 +20,9 @@ export function Progresso({ aoPerderAcesso }: { aoPerderAcesso: () => void }) {
 
   const resumo = useMemo(() => historico && resumir(historico.sessoes, new Date()), [historico]);
 
+  const maior = Math.max(60, ...(resumo?.dias ?? []).map((d) => d.segundos));
+  useCenario(resumo && { tipo: "cristais", dias: resumo.dias.map((d) => d.segundos / maior) });
+
   if (erro)
     return (
       <div className="aviso" role="alert">
@@ -25,38 +31,38 @@ export function Progresso({ aoPerderAcesso }: { aoPerderAcesso: () => void }) {
       </div>
     );
   if (!historico || !resumo) return <p role="status">Carregando o histórico…</p>;
-  const maior = Math.max(60, ...resumo.dias.map((d) => d.segundos));
   return (
     <>
       <h1>Progresso</h1>
       <p className="suave">
-        Aqui fica o tempo de treino. O aplicativo não ouve você, então não mede acertos nem afinação.
+        Aqui fica o tempo de treino. Acertos e afinação aparecem ao fim de cada gravação e não são guardados.
       </p>
       {historico.total_sessoes === 0 ? (
         <p>Nenhum treino ainda. <a href="#/">Escolha uma música</a> e clique em Treinar.</p>
       ) : (
         <>
-          <section className="painel" aria-labelledby="titulo-semana">
+          <section className="semana-3d" aria-labelledby="titulo-semana">
             <h2 id="titulo-semana">Últimos 7 dias</h2>
             <dl className="numeros">
               <div><dt>Tempo na semana</dt><dd>{duracaoTreino(resumo.semana)}</dd></div>
               <div><dt>Dias com treino</dt><dd>{resumo.diasAtivos} de 7</dd></div>
               <div><dt>Tempo total</dt><dd>{duracaoTreino(historico.total_segundos)}</dd></div>
             </dl>
-            <ul className="semana">
+            {temWebGL() && <Vitrine className="cristais" />}
+            <ul className={temWebGL() ? "dias" : "semana"}>
               {resumo.dias.map((d) => (
                 <li key={d.dia}>
                   <span>{d.nome}</span>
-                  <i style={{ width: `${(d.segundos / maior) * 100}%` }} />
-                  <span>{d.segundos ? duracaoTreino(d.segundos) : "—"}</span>
+                  {!temWebGL() && <i style={{ width: `${(d.segundos / maior) * 100}%` }} />}
+                  <strong>{d.segundos ? duracaoTreino(d.segundos) : "—"}</strong>
                 </li>
               ))}
             </ul>
           </section>
-          <section className="painel" aria-labelledby="titulo-treinos">
+          <section className="treinos-por-dia" aria-labelledby="titulo-treinos">
             <h2 id="titulo-treinos">Treinos</h2>
             {resumo.porDia.map(({ dia, sessoes }) => (
-              <div key={dia}>
+              <div key={dia} className="painel dia-de-treino">
                 <h3>{dia}</h3>
                 <ul className="treinos">{sessoes.map((s) => <Linha key={s.id} sessao={s} />)}</ul>
               </div>

@@ -31,8 +31,8 @@ function ladrilho({ estrelas, raio, brilho }: (typeof CAMADAS)[number]): string 
   return `url(${tela.toDataURL()})`;
 }
 
-/** Fundo do aplicativo. As estrelas são desenhadas uma vez; o movimento é só do CSS, que pesa pouco. */
-export function Universo() {
+/** Fundo sem WebGL, ou enquanto o 3D carrega: estrelas desenhadas uma vez e movidas só pelo CSS. */
+export function UniversoPlano() {
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     CAMADAS.forEach((c, k) => {

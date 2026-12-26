@@ -24,6 +24,7 @@ import type { Conteudo, Evento, Modo, Partitura } from "../musica/tipos";
 import { nomeTonalidade } from "../musica/tonalidade";
 import { transpor } from "../musica/transposicao";
 import { irPara, useConfirmarSaida, useTitulo } from "../rota";
+import { matizDoTom, useCenario } from "../universo/cenario";
 import { Violino3D } from "../violino/Violino3D";
 import { descreverLugar, lugarDaNota } from "../violino/medidas";
 import { TelaTreino } from "./TelaTreino";
@@ -55,6 +56,10 @@ export function TelaPartitura({ id, modo, aoPerderAcesso }: Props) {
   const fila = useRef<Promise<unknown>>(Promise.resolve());
   const noTom = useMemo(() => partitura && transpor(partitura, partitura.tom), [partitura]);
 
+  useCenario(partitura && modo !== "treinar" ? {
+    tipo: "planeta", id, pouso: false, andando: false,
+    matiz: matizDoTom(partitura.tom ?? partitura.compassos[0]!.quintas),
+  } : null);
   useTitulo(partitura && `${{ ver: "", editar: "Editar: ", treinar: "Treino: " }[modo]}${partitura.titulo}`);
 
   if (erro)
@@ -254,7 +259,7 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
   const tela = (
     <>
       <nav><a href="#/">← Biblioteca</a></nav>
-      <div className="cabecalho">
+      <div className="cabecalho titulo-da-musica">
         <div>
           <h1>{conteudo.titulo || "Sem título"}</h1>
           <p className="suave">
@@ -280,7 +285,7 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
             ? <a className="botao secundario" href={`#${base}`}>Fechar edição</a>
             : (
               <>
-                <a className="botao" href={`#${base}/treinar`}>Treinar</a>
+                <a className="botao grande" href={`#${base}/treinar`}>Treinar</a>
                 <a className="botao secundario" href={`#${base}/editar`}>Editar</a>
                 <button type="button" className="perigo" onClick={apagar}>Excluir</button>
               </>

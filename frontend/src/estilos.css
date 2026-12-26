@@ -4,13 +4,17 @@
   --painel: rgb(17 21 46 / 0.88);
   --borda: #2b3260;
   --texto: #eef0ff;
-  --texto-suave: #aab1d6;
+  --texto-suave: #b9c0e2;
   --sol: #3ddc84;
   --re: #4aa8ff;
   --la: #c07bff;
   --mi: #ff9d3c;
   --erro: #ff8095;
-  font: 1rem/1.5 "Segoe UI", system-ui, sans-serif;
+  --ouro: #ffc65c;
+  --letreiro: "Unbounded Variable", "Segoe UI", system-ui, sans-serif;
+  --vidro: linear-gradient(155deg, rgb(40 46 96 / 0.82), rgb(20 24 54 / 0.84) 38%, rgb(11 13 32 / 0.88));
+  --fio-de-luz: linear-gradient(150deg, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.1) 28%, rgb(255 255 255 / 0.05) 68%, rgb(160 180 255 / 0.4));
+  font: 1rem/1.5 "Figtree Variable", "Segoe UI", system-ui, sans-serif;
   background: var(--fundo);
   color: var(--texto);
 }
@@ -18,8 +22,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 h1, h2, p, dl, dd { margin: 0; }
-h1 { font-size: 1.9rem; line-height: 1.2; text-shadow: 0 0 24px rgb(74 168 255 / 0.55); }
-h2 { font-size: 1.2rem; line-height: 1.3; }
+h1 { font: 700 clamp(1.7rem, 1.1rem + 2.2vw, 3rem)/1.12 var(--letreiro); letter-spacing: -0.02em; text-wrap: balance; text-shadow: 0 2px 0 rgb(0 0 0 / 0.5), 0 10px 30px rgb(0 0 0 / 0.6); }
+h2 { font: 600 1.1rem/1.3 var(--letreiro); letter-spacing: -0.01em; }
 
 /* Fundo de espaço: atrás de tudo, sem receber toques. */
 .universo { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -61,22 +65,18 @@ h2 { font-size: 1.2rem; line-height: 1.3; }
 [data-calmo] .universo * { animation: none; }
 
 .topo {
-  background: rgb(9 11 22 / 0.7);
   display: flex;
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem max(1rem, env(safe-area-inset-left));
-  font-weight: 700;
-  font-size: 1.1rem;
-  /* As quatro cordas, de Sol a Mi. */
-  border-bottom: 3px solid;
-  border-image: linear-gradient(90deg, var(--sol), var(--re), var(--la), var(--mi)) 1;
+  font: 600 0.9rem/1.2 var(--letreiro);
 }
+.topo img { border-radius: 0.7rem; box-shadow: 0 6px 18px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.25); }
 
 main {
   display: grid;
   gap: 1.25rem;
-  max-width: 64rem;
+  max-width: 76rem;
   margin: 0 auto;
   padding: 1.5rem 1rem 3rem;
 }
@@ -95,14 +95,14 @@ button, .botao {
   text-decoration: none;
   padding: 0.35rem 1.25rem;
   border: 0;
-  background: linear-gradient(180deg, #7cc0ff, var(--re));
-  color: #04101f;
+  background: linear-gradient(180deg, #ffe3a3, var(--ouro) 45%, #f4a63a);
+  color: #241202;
   font-weight: 700;
   cursor: pointer;
 }
-button:hover:not(:disabled), .botao:hover { background: #7cc0ff; }
-button:disabled { background: var(--borda); color: var(--texto-suave); cursor: not-allowed; }
-:focus-visible { outline: 3px solid var(--mi); outline-offset: 2px; }
+button:hover:not(:disabled), .botao:hover { background: linear-gradient(180deg, #fff0c9, #ffd27a 45%, #ffb44d); }
+button:disabled { background: #232849; color: var(--texto-suave); cursor: not-allowed; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 .partituras {
   display: grid;
@@ -148,7 +148,7 @@ button:disabled { background: var(--borda); color: var(--texto-suave); cursor: n
 .celular dt { color: var(--texto-suave); font-size: 0.875rem; }
 .celular dd { font-size: 1.25rem; font-weight: 700; user-select: all; }
 
-.pin { width: min(100%, 24rem); margin: 1rem auto; }
+.pin { width: min(100%, 24rem); }
 .pin input {
   width: 100%;
   border: 1px solid var(--texto-suave);
@@ -160,7 +160,7 @@ button:disabled { background: var(--borda); color: var(--texto-suave); cursor: n
 }
 .erro { color: var(--erro); }
 
-a { color: #7cc0ff; }
+a { color: #a9d2ff; text-underline-offset: 0.2em; }
 .suave { color: var(--texto-suave); }
 
 /* O cartão inteiro é clicável, mas o link continua sendo só o título. */
@@ -474,11 +474,9 @@ body:has(.treino) .topo { display: none; }
 
 .arquivo { position: relative; }
 .arquivo input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-.arquivo:focus-within { outline: 3px solid var(--mi); outline-offset: 2px; }
-.painel label.botao { display: inline-flex; color: #04101f; }
-.painel label.botao.secundario { color: var(--texto); }
+.arquivo:focus-within { outline: 3px solid #fff; outline-offset: 3px; }
 /* No computador, "Tirar foto" só abriria a mesma janela de arquivos. */
-@media (hover: hover) and (pointer: fine) { .painel label.so-toque { display: none; } }
+@media (hover: hover) and (pointer: fine) { label.so-toque { display: none; } }
 .arquivos, .dicas, .conferencia ul { margin: 0; padding-left: 1.5rem; }
 .arquivos li { padding: 0.25rem 0; overflow-wrap: anywhere; }
 .arquivos li > button { margin-left: 0.75rem; }
@@ -550,43 +548,7 @@ progress { width: 100%; accent-color: var(--re); }
 }
 .pauta .duvida .alvo { fill: rgb(255 128 149 / 0.16); stroke: var(--erro); stroke-dasharray: 4 3; }
 
-/* Painel de nave no lugar do menu do topo: flutua embaixo, e os ícones saltam. */
-.nave {
-  position: fixed;
-  z-index: 4;
-  bottom: max(0.8rem, env(safe-area-inset-bottom));
-  left: 50%;
-  display: flex;
-  gap: 0.25rem;
-  padding: 0.4rem 0.9rem;
-  border: 1px solid #4a4fa0;
-  border-radius: 1.6rem;
-  background: linear-gradient(180deg, rgb(48 52 112 / 0.95), rgb(17 21 46 / 0.97));
-  box-shadow: 0 10px 40px rgb(0 0 0 / 0.6), 0 0 34px rgb(111 91 255 / 0.45), inset 0 1px rgb(255 255 255 / 0.25);
-  transform: translateX(-50%);
-}
-.nave a {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  min-width: 5.2rem;
-  min-height: 3.4rem;
-  border-radius: 1.1rem;
-  color: var(--texto);
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-.nave svg { transition: transform 0.25s cubic-bezier(0.2, 2, 0.4, 1); }
-.nave a:hover svg, .nave a:focus-visible svg { transform: translateY(-8px) scale(1.4); }
-.nave a[aria-current] { color: #ffd84a; background: rgb(255 216 74 / 0.12); }
-.nave a[aria-current] svg { filter: drop-shadow(0 0 8px #ffd84a); }
-[data-calmo] .nave svg { transition: none; }
 main { padding-bottom: 7.5rem; }
-@media (max-width: 560px) {
-  .nave { left: 0.5rem; right: 0.5rem; justify-content: space-between; padding: 0.3rem; transform: none; }
-  .nave a { flex: 1; min-width: 0; font-size: 0.72rem; }
-}
 
 .salto { position: fixed; inset: 0; z-index: 6; width: 100%; height: 100%; pointer-events: none; }
 
@@ -722,12 +684,13 @@ h3 { margin: 0; font-size: 1rem; }
 .numeros { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; }
 .numeros dt { color: var(--texto-suave); font-size: 0.875rem; }
 .numeros dd { font-size: 1.5rem; font-weight: 700; }
-.semana, .treinos { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.semana, .treinos { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .semana li { display: grid; grid-template-columns: 5rem 1fr 5.5rem; align-items: center; gap: 0.75rem; }
 .semana i { height: 0.75rem; border-radius: 0.4rem; background: var(--re); }
 .treinos li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.3rem 0; overflow-wrap: anywhere; }
 
 /* Teoria: cada lição é uma estrela; o desenho fica por baixo dos links. */
+.semana strong { font-weight: 400; }
 a.astro { position: absolute; top: 0; left: 0; border-radius: 50%; color: var(--texto); text-decoration: none; }
 a.astro:hover { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5), 0 0 26px rgb(143 155 255 / 0.6); }
 .astro > span {

@@ -1,0 +1,236 @@
+/* Matéria e profundidade: vidro espesso, teclas que afundam, cenários e entradas em 3D. */
+
+.universo-3d { position: fixed; inset: 0; z-index: -1; opacity: 0; pointer-events: none; transition: opacity 0.9s; }
+.universo-3d.pronto { opacity: 1; }
+.universo-3d canvas { display: block; width: 100%; height: 100%; }
+
+/* --- Painéis: placa de vidro com borda iluminada e espessura embaixo --- */
+.ficha { padding: 1.7rem; }
+.painel, .celular, .aviso, .pin, .continuar, .partituras li { position: relative; }
+.painel, .celular, .aviso, .pin, .ficha, .continuar, .partituras li {
+  border: 1px solid transparent;
+  border-radius: 1.4rem;
+  background: var(--vidro) padding-box, var(--fio-de-luz) border-box;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 0 #2a3064, 0 3px 0 #1c2149, 0 6px 0 #11142f, 0 30px 50px -18px rgb(0 0 0 / 0.85);
+}
+.painel, .celular, .aviso, .pin { padding: 1.5rem; gap: 0.9rem; }
+.aviso { background: var(--vidro) padding-box, linear-gradient(150deg, #ffc2cc, var(--erro) 40%, rgb(255 128 149 / 0.3)) border-box; }
+/* Fundo cheio: com vidro, a cor da borda apareceria por dentro. */
+.continuar { background: linear-gradient(180deg, #1b2048, #0e1129) padding-box, linear-gradient(120deg, #ffe3ab, var(--mi) 40%, rgb(255 157 60 / 0.35)) border-box; }
+.continuar:hover, .partituras li:hover { background: linear-gradient(180deg, #232a5c, #12163a) padding-box, linear-gradient(120deg, #fff, var(--ouro) 60%, #fff) border-box; }
+.partituras h2 a::after { border-radius: 1.4rem; }
+.menu-nota { background: linear-gradient(180deg, #1b2048, #0e1129) padding-box, linear-gradient(150deg, #ffe3ab, var(--mi)) border-box; }
+@media (hover: hover) and (pointer: fine) {
+  :root:not([data-qualidade="0"]) :is(.painel, .celular, .pin, .ficha, .pauta, .nave) { backdrop-filter: blur(16px) saturate(1.3); }
+}
+/* A classe só existe sob o ponteiro: parado, o texto fica no plano da tela, sem borrão. */
+.painel, .celular, .continuar, .partituras li { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 0.35s; }
+:is(.painel, .celular, .continuar, .partituras li).apontado {
+  transform: perspective(1100px) translateZ(10px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition-duration: 0.12s;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 1px 0 #2a3064, 0 4px 0 #1c2149, 0 9px 0 #11142f, 0 46px 70px -20px rgb(0 0 0 / 0.9);
+}
+:is(.painel, .celular, .continuar, .ficha, .partituras li).apontado::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(24rem circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.11), transparent 62%);
+  pointer-events: none;
+}
+
+/* --- Teclas: têm lado, sobem com o ponteiro e afundam no toque --- */
+button, .botao {
+  --lado: #a3621a;
+  border-radius: 0.95rem;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75), 0 4px 0 var(--lado), 0 12px 18px -6px rgb(0 0 0 / 0.75);
+  transition: transform 0.14s cubic-bezier(0.2, 1.6, 0.4, 1), box-shadow 0.14s, background-color 0.15s;
+}
+button:hover:not(:disabled), .botao:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 6px 0 var(--lado), 0 18px 24px -8px rgb(0 0 0 / 0.8); }
+button:active:not(:disabled), .botao:active { transform: translateY(4px); box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.35), 0 0 0 var(--lado); }
+button:disabled { --lado: #14172e; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 4px 0 var(--lado); }
+.grande { min-height: 3.6rem; padding-inline: 2rem; border-radius: 1.25rem; font: 700 1.05rem/1.2 var(--letreiro); }
+.botao.grande { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75), 0 5px 0 var(--lado), 0 14px 40px rgb(255 175 70 / 0.35); }
+button.secundario, .botao.secundario, button.perigo, button.nota, button.gravar {
+  --lado: #0c0f26;
+  border: 1px solid rgb(190 200 255 / 0.32);
+  background: linear-gradient(180deg, #353c74, #232852);
+  color: var(--texto);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 4px 0 var(--lado), 0 12px 18px -6px rgb(0 0 0 / 0.7);
+}
+button.secundario:hover:not(:disabled), .botao.secundario:hover, button.nota:hover:not(:disabled) { background: linear-gradient(180deg, #444d92, #2d3468); }
+button.secundario:disabled { border-color: rgb(190 200 255 / 0.12); background: #1b1f3f; }
+button.secundario[aria-pressed="true"] {
+  --lado: #a3621a;
+  border-color: #ffe3a3;
+  background: linear-gradient(180deg, #ffd98c, var(--ouro));
+  color: #241202;
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 6px rgb(90 45 0 / 0.45), 0 1px 0 var(--lado), 0 0 24px rgb(255 190 90 / 0.4);
+}
+button.perigo { border-color: rgb(255 128 149 / 0.55); color: #ffa3b2; }
+button.perigo:hover:not(:disabled) { background: linear-gradient(180deg, #ff9cad, var(--erro)); color: #2a0610; }
+button.nota { border-width: 2px; border-radius: 1.1rem; }
+button.nota[aria-pressed="true"] { background: linear-gradient(180deg, #4d57a6, #323a77); outline: 0; box-shadow: 0 0 0 3px #fff, 0 5px 0 3px var(--lado), 0 0 30px rgb(140 160 255 / 0.5); }
+/* Sem corpo: ficam sobre outra coisa. */
+button.planeta, button.estrela, button.excluir, button.planeta:hover:not(:disabled), button.estrela:hover:not(:disabled), button.excluir:hover:not(:disabled) { box-shadow: none; transform: none; transition: none; }
+button.planeta:hover:not(:disabled) { box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6), 0 0 40px rgb(160 180 255 / 0.7); }
+
+/* Campos: cavados no painel. */
+:is(.painel, .filtros, .gaveta, .tom, .pin, .comando) :is(input:not([type="checkbox"], [type="range"], [type="file"]), select) {
+  border: 1px solid rgb(170 180 235 / 0.6);
+  border-radius: 0.95rem;
+  background-color: #080a18;
+  box-shadow: inset 0 3px 8px rgb(0 0 0 / 0.75), 0 1px 0 rgb(255 255 255 / 0.12);
+}
+.painel input[aria-invalid="true"] { border-color: var(--erro); }
+
+.pauta {
+  border: 1px solid transparent;
+  border-radius: 1.4rem;
+  background: linear-gradient(180deg, rgb(20 24 52 / 0.86), rgb(10 12 28 / 0.93)) padding-box, var(--fio-de-luz) border-box;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 3px 0 #1c2149, 0 7px 0 #11142f, 0 40px 60px -24px #000;
+}
+.pauta.fixa { background: #0e1129; box-shadow: 0 6px 18px var(--fundo); }
+.gaveta :is(.painel, .celular) { box-shadow: none; backdrop-filter: none; }
+
+/* --- Menu: esferas numa prateleira de vidro --- */
+.nave {
+  position: fixed;
+  z-index: 4;
+  bottom: max(0.9rem, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  gap: 0.35rem;
+  padding: 0 1.1rem 0.45rem;
+  border-radius: 1.5rem;
+  transform: translateX(-50%);
+}
+.nave::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 1.5rem 0 0;
+  border: 1px solid transparent;
+  border-radius: 1.5rem;
+  background: linear-gradient(180deg, rgb(48 54 112 / 0.94), rgb(14 17 40 / 0.97)) padding-box, var(--fio-de-luz) border-box;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 3px 0 #1c2149, 0 7px 0 #0e1129, 0 24px 44px rgb(0 0 0 / 0.75);
+}
+.nave a { font-family: "Figtree Variable", "Segoe UI", sans-serif; display: grid; justify-items: center; gap: 0.25rem; min-width: 5.2rem; color: var(--texto); font-size: 0.8rem; font-weight: 600; text-decoration: none; border-radius: 1rem; }
+.nave a:nth-child(1) { --cor: #6fb8ff; --fundo-cor: #1d56b8; }
+.nave a:nth-child(2) { --cor: #5df0dc; --fundo-cor: #0b7a78; }
+.nave a:nth-child(3) { --cor: #ffb469; --fundo-cor: #b9520f; }
+.nave a:nth-child(4) { --cor: #d3a2ff; --fundo-cor: #6a2fb5; }
+.nave a:nth-child(5) { --cor: #74ec9f; --fundo-cor: #157a45; }
+.nave svg {
+  box-sizing: content-box;
+  padding: 0.72rem;
+  border-radius: 50%;
+  color: #080a18;
+  background: radial-gradient(circle at 34% 24%, #fff 0 5%, transparent 24%), radial-gradient(circle at 38% 30%, var(--cor) 25%, var(--fundo-cor) 82%, #05060f);
+  box-shadow: inset -5px -8px 13px rgb(0 0 0 / 0.42), 0 9px 12px -2px rgb(0 0 0 / 0.7);
+  transform-origin: 50% 100%;
+  transition: transform 0.32s cubic-bezier(0.2, 1.7, 0.4, 1), box-shadow 0.3s;
+}
+.nave a:hover svg, .nave a:focus-visible svg { transform: translateY(-10px) scale(1.34) rotate(-6deg); box-shadow: inset -5px -8px 13px rgb(0 0 0 / 0.35), 0 20px 18px -6px rgb(0 0 0 / 0.75), 0 0 34px var(--cor); }
+.nave a:has(+ a:hover) svg, .nave a:hover + a svg { transform: translateY(-4px) scale(1.12); }
+.nave a[aria-current] svg { box-shadow: inset -5px -8px 13px rgb(0 0 0 / 0.35), 0 0 0 3px #0e1129, 0 0 0 5px #fff, 0 0 30px var(--cor); }
+.nave a[aria-current] { color: #fff; }
+.nave a:not([aria-current]) { color: #c3c9ea; }
+@media (max-width: 560px) {
+  .nave { right: 0.5rem; left: 0.5rem; justify-content: space-between; gap: 0; padding: 0 0.3rem 0.35rem; transform: none; }
+  .nave a { flex: 1; min-width: 0; font-size: 0.72rem; }
+  .nave svg { padding: 0.6rem; }
+}
+
+/* --- Cenários: de um lado o texto, do outro o objeto --- */
+.cenario-lado { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: 1rem 3rem; min-height: calc(100vh - 16rem); }
+.texto-lado { display: grid; gap: 1.1rem; }
+.chamada { max-width: 34rem; font-size: 1.15rem; line-height: 1.6; }
+.texto-lado .dicas { display: grid; gap: 0.4rem; max-width: 34rem; }
+.vitrine { position: relative; min-width: 0; }
+.vitrine.portal { display: grid; justify-items: center; align-content: end; width: 100%; max-width: 40rem; aspect-ratio: 1; max-height: min(72vh, 42rem); margin: 0 auto; }
+.vitrine.oficina { height: min(74vh, 44rem); }
+.boca { position: absolute; inset: 0; display: grid; align-content: end; justify-items: center; gap: 0.6rem; padding-bottom: 15%; border-radius: 50%; cursor: pointer; }
+.boca input { height: 100%; }
+.boca .botao { pointer-events: none; }
+.boca:hover .botao { transform: translateY(-3px); }
+.boca .suave { padding: 0.1rem 0.8rem; border-radius: 1rem; background: rgb(5 9 16 / 0.8); color: var(--texto); font-size: 0.9rem; }
+.portal .so-toque { position: absolute; top: 100%; z-index: 1; }
+main > nav:first-child > a, .cabine nav a { max-width: 100%; display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0.2rem 1.1rem; border-radius: 2rem; background: rgb(10 13 32 / 0.72); box-shadow: inset 0 0 0 1px rgb(190 200 255 / 0.28); color: var(--texto); font-weight: 600; text-decoration: none; }
+main > nav:first-child > a:hover, .cabine nav a:hover { background: #2d3468; }
+.cabine nav { min-width: 0; }
+/* Texto solto sobre o céu. */
+main > .suave, main > .legenda, .tom label, .texto-lado .suave, .semana-3d .suave { color: #dfe3fb; text-shadow: 0 1px 3px #000, 0 0 14px #000; }
+.chamada { text-shadow: 0 1px 3px #000, 0 0 14px #000; }
+@media not ((hover: hover) and (pointer: fine)) { .so-mouse { display: none; } }
+.arquivos { display: grid; gap: 0.6rem; padding: 0; list-style: none; }
+.arquivos li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.4rem 0.4rem 0.6rem 1rem; border-radius: 1.1rem; background: rgb(20 26 56 / 0.8); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 3px 0 #11142f; animation: chegar 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards; }
+.arquivos li > button { margin: 0; }
+.entrada { overflow: clip; position: relative; display: grid; place-items: center; min-height: calc(100vh - 14rem); }
+.entrada .vitrine { position: absolute; inset: 0; width: auto; max-width: none; max-height: none; aspect-ratio: auto; }
+.entrada .pin { width: min(82%, 21rem); }
+
+.titulo-da-musica { min-height: clamp(9rem, 26vh, 17rem); align-items: end; padding-bottom: 0.5rem; }
+.conferir .titulo-da-musica { min-height: 0; }
+.conferir .titulo-da-musica h1 { font-size: clamp(1.7rem, 1.1rem + 2vw, 2.6rem); }
+:not(.conferir) > .titulo-da-musica h1 { font-size: clamp(2rem, 1.1rem + 3.6vw, 4.2rem); }
+.titulo-da-musica .suave { margin-top: 0.4rem; color: var(--texto); font-size: 1.05rem; text-shadow: 0 1px 6px #000; }
+.titulo-da-musica > div:first-child { flex: 1 1 22rem; max-width: 46rem; }
+.sob-estrela { margin-top: clamp(2rem, 11vh, 7rem); }
+
+.semana-3d { position: relative; display: grid; gap: 0.75rem; }
+.semana-3d h2 { color: var(--texto); }
+.semana-3d .numeros { gap: 0.75rem 3.5rem; }
+.semana-3d .numeros dd { font: 700 clamp(1.8rem, 1.2rem + 2.4vw, 3.4rem)/1.1 var(--letreiro); letter-spacing: -0.03em; text-shadow: 0 8px 24px rgb(0 0 0 / 0.7); }
+.semana-3d .numeros dt { font-size: 0.95rem; color: var(--texto); }
+.vitrine.cristais { height: clamp(15rem, 42vh, 26rem); }
+.dias { display: grid; grid-template-columns: repeat(7, 1fr); margin: 0; padding: 0; list-style: none; text-align: center; }
+.dias li { display: grid; color: var(--texto); }
+.dias li:last-child { color: var(--ouro); }
+.dias strong { font: 600 0.95rem/1.3 var(--letreiro); }
+.treinos-por-dia { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); align-items: start; gap: 1.5rem; margin-top: 1.5rem; }
+.treinos-por-dia > :is(h2, p) { grid-column: 1 / -1; }
+.dia-de-treino { align-content: start; max-height: 24rem; }
+.dia-de-treino .treinos { overflow-y: auto; }
+.dia-de-treino h3::first-letter { text-transform: uppercase; }
+.treinos li { flex-direction: column; padding: 0.4rem 0; }
+
+/* --- Entradas: as peças vêm do fundo, uma depois da outra --- */
+@keyframes chegar { from { opacity: 0; transform: perspective(1100px) translate3d(0, 70px, -420px) rotateX(24deg); } }
+@keyframes entrar-de-lado { from { opacity: 0; transform: perspective(1100px) translate3d(-90px, 0, -320px) rotateY(32deg); } }
+main > :is(.painel, .cabecalho, .pauta, .aviso, .celular, .semana-3d, .continuar, .filtros, .legenda, .tom, .trilha, h1, nav),
+.licao-tela > .painel, .dia-de-treino, .partituras li { animation: chegar 0.85s cubic-bezier(0.16, 0.9, 0.25, 1) 0.18s backwards; }
+main > :nth-child(3), .licao-tela > :nth-child(2), .dia-de-treino:nth-of-type(2), .partituras li:nth-child(2) { animation-delay: 0.27s; }
+main > :nth-child(4), .dia-de-treino:nth-of-type(3), .partituras li:nth-child(3) { animation-delay: 0.36s; }
+main > :nth-child(n + 5), .dia-de-treino:nth-of-type(n + 4), .partituras li:nth-child(n + 4) { animation-delay: 0.45s; }
+.cenario-lado > :is(.texto-lado, .painel), .entrada .pin { animation: entrar-de-lado 0.9s cubic-bezier(0.16, 0.9, 0.25, 1) 0.2s backwards; }
+.nave { animation: subir 0.9s cubic-bezier(0.16, 1.2, 0.3, 1) 0.3s backwards; }
+@keyframes subir { from { translate: 0 8rem; } }
+
+/* A partitura sobre a pista é um letreiro inclinado, não uma caixa. */
+.treino .pauta.compacta { transform: perspective(900px) rotateX(-7deg); transform-origin: 50% 0; }
+.painel-nave .transporte { background: linear-gradient(180deg, rgb(56 62 124 / 0.94), rgb(14 17 40 / 0.97)) padding-box, var(--fio-de-luz) border-box; border-color: transparent; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 3px 0 #1c2149, 0 6px 0 #0e1129, 0 20px 50px rgb(0 0 0 / 0.7); }
+.painel-nave .principal, .painel-nave .principal:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 5px 0 var(--lado), 0 0 34px rgb(255 185 80 / 0.5); }
+.painel-nave .principal:active:not(:disabled) { box-shadow: 0 0 0 var(--lado), 0 0 20px rgb(255 185 80 / 0.4); }
+button.gravar { border-color: rgb(255 128 149 / 0.7); color: #ffa3b2; }
+button.gravar:hover:not(:disabled), button.gravar.ligado { background: linear-gradient(180deg, #ff9cad, var(--erro)); color: #2a0610; }
+
+[data-calmo] :is(main *, .nave, .universo-3d) { animation-name: none; transition: none; }
+
+@media (max-width: 860px) {
+  .cenario-lado { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .cenario-lado .vitrine { order: -1; }
+  .cenario-lado .vitrine.portal { max-width: 22rem; }
+  .vitrine.oficina { height: 19rem; }
+  .boca { padding-bottom: 6%; }
+  .cenario-lado .vitrine.portal { margin-bottom: 2.5rem; }
+  .painel, .celular, .aviso, .pin { padding: 1.1rem; }
+  .semana-3d .numeros { gap: 0.5rem 1.75rem; }
+  .vitrine.cristais { height: 14rem; }
+  .dias { font-size: 0.8rem; }
+  .dias strong { font-size: 0.72rem; }
+  main > .titulo-da-musica { min-height: 13rem; }
+  .entrada .vitrine { inset: 0 -22%; }
+  .galaxia .gaveta { padding-top: 4.4rem; }
+}

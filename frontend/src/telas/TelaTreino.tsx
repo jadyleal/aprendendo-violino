@@ -21,6 +21,7 @@ import { useSessao } from "../treino/sessao";
 import { useGravacao } from "../treino/useGravacao";
 import { useTelaLigada } from "../treino/useTelaLigada";
 import { useTreino } from "../treino/useTreino";
+import { matizDoTom, useAncora, useCenario } from "../universo/cenario";
 import { Violino3D } from "../violino/Violino3D";
 import { lugarDaNota } from "../violino/medidas";
 
@@ -49,6 +50,13 @@ export function TelaTreino({ partitura, tom }: {
   const gravacao = useGravacao(execucao, t, p, repetir);
   const gravando = gravacao.estado === "gravando";
   useTelaLigada(t.tocando || gravando);
+  // A pista corre sobre o planeta da música, e o chão só anda enquanto ela toca.
+  const palco = useRef<HTMLDivElement>(null);
+  useAncora(palco);
+  useCenario({
+    tipo: "planeta", id: partitura.id, pouso: true, andando: t.tocando,
+    matiz: matizDoTom(partitura.compassos[0]!.quintas),
+  });
   /** Aqui o microfone não funciona, mas no endereço seguro funciona. */
   const paraGravar = enderecoSeguro(useContext(Acesso));
   const { avaliacao, iniciar: iniciarGravacao, terminar: terminarGravacao, regravar } = gravacao;
@@ -208,7 +216,7 @@ export function TelaTreino({ partitura, tom }: {
             irPara(execucao.eventos.find((e) => e.c === c && e.i === i)!.inicio)} />
       )}
 
-      <div className="palco">
+      <div ref={palco} className="palco">
         {em3d ? (
           <Pista3D execucao={execucao} avaliacao={avaliacao} sequencia={gravando ? sequencia : 0}
             aoTocar={principal} aoFalhar={semSuporte} lerQuadro={lerQuadro} />

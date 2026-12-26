@@ -7,6 +7,8 @@ import { type Formula, importar } from "../musica/importar";
 import { dividirEmSetores } from "../musica/setores";
 import { ErroMusical, type Conteudo } from "../musica/tipos";
 import { irPara } from "../rota";
+import { Vitrine } from "../universo/Vitrine";
+import { useCenario } from "../universo/cenario";
 import { FORMULAS } from "./NovaPartitura";
 import { Editor } from "./TelaPartitura";
 
@@ -41,6 +43,11 @@ export function TelaImportacao({ id, aoPerderAcesso }: { id: number; aoPerderAce
       clearTimeout(espera);
     };
   }, [id, tentativa, aoPerderAcesso]);
+
+  const lendo = importacao?.estado === "na_fila" || importacao?.estado === "processando";
+  useCenario(lendo ? {
+    tipo: "portal", folhas: importacao.paginas.length, lendo: importacao.estado === "processando",
+  } : null);
 
   function descartar() {
     if (!confirm("Descartar esta importação e os arquivos enviados?")) return;
@@ -82,14 +89,17 @@ export function TelaImportacao({ id, aoPerderAcesso }: { id: number; aoPerderAce
   return (
     <>
       <nav><a href="#/">← Biblioteca</a></nav>
-      <section className="painel">
-        <h1>{importacao.estado === "na_fila" ? "Na fila" : "Lendo a partitura…"}</h1>
-        <progress aria-label="Reconhecimento em andamento" />
-        <p role="status">
-          Cada página costuma levar menos de um minuto. Você pode sair desta tela: a leitura
-          continua, e o resultado aparece na biblioteca.
-        </p>
-      </section>
+      <div className="cenario-lado">
+        <section className="painel">
+          <h1>{importacao.estado === "na_fila" ? "Na fila" : "Lendo a partitura…"}</h1>
+          <progress aria-label="Reconhecimento em andamento" />
+          <p role="status">
+            Cada página costuma levar menos de um minuto. Você pode sair desta tela: a leitura
+            continua, e o resultado aparece na biblioteca.
+          </p>
+        </section>
+        <Vitrine className="portal" />
+      </div>
       <Original importacao={id} paginas={importacao.paginas} />
     </>
   );

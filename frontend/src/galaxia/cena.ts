@@ -1,12 +1,13 @@
 /** Biblioteca em 3D: um sol, órbitas e um planeta por música. */
 
 import {
-  AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight,
-  DoubleSide, Group, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Points, PointsMaterial,
-  RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, Vector3, WebGLRenderer,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color,
+  DoubleSide, Group, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, PointsMaterial,
+  RingGeometry, Scene, type ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, WebGLRenderer,
 } from "three";
 import { type Planeta, lugarNaGalaxia, orbitasUsadas, raioDaOrbita } from "./orbitas";
-import { brilho, criarSuperficie } from "./textura";
+import { criarMaterialPlaneta, criarMaterialSol, pintarPlaneta } from "../universo/astros";
+import { brilho } from "./textura";
 
 /** Onde o planeta aparece na tela, em pixels. */
 export interface NaTela { x: number; y: number; raio: number; distancia: number }
@@ -14,7 +15,7 @@ export interface NaTela { x: number; y: number; raio: number; distancia: number 
 interface Astro {
   dados: Planeta;
   grupo: Group;
-  corpo: Mesh<SphereGeometry, MeshStandardMaterial>;
+  corpo: Mesh<SphereGeometry, ShaderMaterial>;
   halo: Sprite;
   anel: Mesh;
   orbita: number;
@@ -26,6 +27,7 @@ interface Astro {
 }
 
 const VISTA = { giro: 0.4, inclinacao: 0.55 };
+const LUZ_DE_FRENTE = new Vector3(-0.35, 0.55, 0.75);
 const LIMITE_INCLINACAO = [0.12, 1.35] as const;
 
 /** Faixas de gelo e poeira, com falhas, para o anel das favoritas. */
@@ -55,11 +57,12 @@ export class Galaxia {
   private gelo = faixasDoAnel();
   private geometriaAnel = new RingGeometry(1.45, 2.05, 64);
   private orbitas: LineLoop[] = [];
-  private nucleo: Mesh<SphereGeometry, MeshBasicMaterial>;
+  private nucleo: Mesh<SphereGeometry, ShaderMaterial>;
   private giroDaOrbita: number[] = [];
   private poeira: Points<BufferGeometry, PointsMaterial>;
   private sol: Sprite;
-  private semSuperficie: Astro[] = [];
+  private coroa: Sprite;
+  private ponteiro = { x: 0, y: 0, alvoX: 0, alvoY: 0 };
   private giro = VISTA.giro - 1.2;
   private inclinacao = 1.1;
   private alvoGiro = VISTA.giro;
@@ -76,21 +79,17 @@ export class Galaxia {
 
   constructor(tela: HTMLCanvasElement, private leve: boolean) {
     this.render = new WebGLRenderer({ canvas: tela, alpha: true, antialias: !leve });
-    this.esfera = new SphereGeometry(1, leve ? 24 : 40, leve ? 16 : 28);
+    this.esfera = new SphereGeometry(1, leve ? 32 : 64, leve ? 24 : 48);
     const { cena, camera } = this;
-    cena.add(new AmbientLight("#b9c4ff", 0.55));
-    // Luz presa à câmera: o lado que se vê nunca fica no escuro.
-    const luz = new DirectionalLight("#fff4e0", 2.6);
-    luz.position.set(-6, 7, 3);
-    camera.add(luz, luz.target);
-    luz.target.position.set(0, 0, -10);
     cena.add(camera);
 
-    this.nucleo = new Mesh(this.esfera, new MeshBasicMaterial({ color: "#fff1cf", map: criarSuperficie(3, 0.1) }));
-    this.nucleo.scale.setScalar(1.3);
+    this.nucleo = new Mesh(this.esfera, criarMaterialSol(leve ? 3 : 5));
+    this.nucleo.scale.setScalar(1.45);
     this.sol = this.novoHalo("#ffb45c", 0.95);
-    this.sol.scale.setScalar(9);
-    cena.add(this.nucleo, this.sol);
+    this.sol.scale.setScalar(8.5);
+    this.coroa = this.novoHalo("#ff7a2c", 0.4);
+    this.coroa.scale.setScalar(24);
+    cena.add(this.nucleo, this.coroa, this.sol);
     this.poeira = this.criarPoeira(leve ? 1500 : 4500);
     cena.add(this.poeira);
   }
@@ -134,7 +133,10 @@ export class Galaxia {
     }
     for (const dados of todas) {
       const a = this.astros.get(dados.id) ?? this.nascer(dados);
-      if (a.dados.matiz !== dados.matiz && !this.semSuperficie.includes(a)) this.semSuperficie.push(a);
+      if (a.dados.matiz !== dados.matiz) {
+        pintarPlaneta(a.corpo.material, dados.matiz);
+        a.halo.material.color.setHSL(dados.matiz, 0.9, 0.6);
+      }
       a.dados = dados;
       const k = visiveis.indexOf(dados.id);
       a.alvoEscala = k < 0 ? 0 : 1;
@@ -164,7 +166,7 @@ export class Galaxia {
 
   private nascer(dados: Planeta): Astro {
     const grupo = new Group();
-    const corpo = new Mesh(this.esfera, new MeshStandardMaterial({ color: "#7780b8", roughness: 0.85 }));
+    const corpo = new Mesh(this.esfera, criarMaterialPlaneta(dados.id, dados.matiz, { detalhe: this.leve ? 3 : 5 }));
     corpo.scale.setScalar(dados.raio);
     corpo.rotation.z = 0.25;
     const halo = this.novoHalo(new Color().setHSL(dados.matiz, 0.9, 0.6), 0);
@@ -178,21 +180,24 @@ export class Galaxia {
       dados, grupo, corpo, halo, anel, orbita: 0, angulo: 0, alvoAngulo: 0, distancia: 0, escala: 0, alvoEscala: 1,
     };
     this.astros.set(dados.id, a);
-    this.semSuperficie.push(a);
     return a;
   }
 
   private soltar(a: Astro) {
     this.cena.remove(a.grupo);
-    a.corpo.material.map?.dispose();
     a.corpo.material.dispose();
     a.halo.material.dispose();
     (a.anel.material as MeshBasicMaterial).dispose();
-    this.semSuperficie = this.semSuperficie.filter((x) => x !== a);
   }
 
   escolher(id: number | null) {
     this.escolhido = id;
+  }
+
+  /** De -1 a 1 na janela. */
+  apontar(x: number, y: number) {
+    this.ponteiro.alvoX = x;
+    this.ponteiro.alvoY = y;
   }
 
   girar(dx: number, dy: number) {
@@ -219,26 +224,18 @@ export class Galaxia {
       this.render.setSize(largura, altura, false);
       this.camera.aspect = largura / altura;
     }
-    // Uma superfície por quadro: abrir a tela com muitas músicas não trava.
-    const nova = this.semSuperficie.shift();
-    if (nova) {
-      const m = nova.corpo.material;
-      m.map?.dispose();
-      m.map = criarSuperficie(nova.dados.id, nova.dados.matiz);
-      m.color.set("#ffffff");
-      m.needsUpdate = true;
-      nova.halo.material.color.setHSL(nova.dados.matiz, 0.9, 0.6);
-    }
 
     const anda = !calmo && !this.parada && this.escolhido === null;
     this.giroDaOrbita = this.giroDaOrbita.map((g, k) => (anda ? g + (dt * 0.06) / (1 + k * 0.6) : g));
     if (!calmo) {
       this.poeira.rotation.y -= dt * 0.012;
       this.nucleo.rotation.y += dt * 0.08;
+      this.nucleo.material.uniforms.tempo!.value += dt;
     }
     // De perto, os grãos viram borrões: somem enquanto há planeta escolhido.
     this.poeira.material.opacity = ir(this.poeira.material.opacity, this.escolhido === null ? 0.65 : 0.06, 4);
-    this.sol.material.opacity = calmo ? 0.95 : 0.88 + 0.1 * Math.sin(agora / 900);
+    this.sol.material.opacity = calmo ? 0.7 : 0.66 + 0.08 * Math.sin(agora / 900);
+    this.coroa.scale.setScalar(calmo ? 24 : 24 + 1.4 * Math.sin(agora / 1300));
 
     let borda = raioDaOrbita(0);
     for (const a of this.astros.values()) {
@@ -253,7 +250,13 @@ export class Galaxia {
       a.grupo.scale.setScalar(Math.max(0.001, a.escala));
       a.corpo.scale.setScalar(a.dados.raio);
       a.anel.scale.setScalar(a.dados.raio);
-      if (!calmo) a.corpo.rotation.y += dt * 0.25;
+      if (!calmo) {
+        a.corpo.rotation.y += dt * 0.16;
+        a.corpo.material.uniforms.tempo!.value += dt;
+      }
+      // Luz do sol somada a uma de frente: há dia e noite, mas o lado que se vê nunca some.
+      (a.corpo.material.uniforms.luz!.value as Vector3).copy(a.grupo.position).negate().normalize()
+        .transformDirection(this.camera.matrixWorldInverse).add(LUZ_DE_FRENTE).normalize();
       a.halo.scale.setScalar(a.dados.raio * (3 + a.dados.brilho * 2.2));
       a.halo.material.opacity = 0.16 + 0.7 * a.dados.brilho;
       if (a.alvoEscala) borda = Math.max(borda, raioDaOrbita(a.orbita) + 1.6);
@@ -263,7 +266,7 @@ export class Galaxia {
     const alvo = this.escolhido === null ? undefined : this.astros.get(this.escolhido);
     const emPe = this.camera.aspect < 1;
     const meia = Math.tan((this.camera.fov * Math.PI) / 360);
-    let distancia = (borda / (meia * Math.min(this.camera.aspect, 1.5))) * (emPe ? 0.92 : 1.22) * this.zoom;
+    let distancia = (borda / (meia * Math.min(this.camera.aspect, 1.5))) * (emPe ? 0.92 : 1.27) * this.zoom;
     const centro = new Vector3();
     if (alvo) {
       centro.copy(alvo.grupo.position);
@@ -280,9 +283,14 @@ export class Galaxia {
     // Abre espaço para a ficha: ao lado, ou embaixo com a tela em pé.
     this.desvio.x = ir(this.desvio.x, alvo && !emPe ? 0.16 : 0, 4);
     this.desvio.y = ir(this.desvio.y, alvo ? (emPe ? 0.2 : 0) : 0.05, 4);
-    const plano = Math.cos(this.inclinacao) * this.distancia;
-    this.camera.position.set(Math.sin(this.giro) * plano, Math.sin(this.inclinacao) * this.distancia,
-      Math.cos(this.giro) * plano).add(this.centro);
+    // O ponteiro desloca a vista de leve: perto e longe se separam.
+    this.ponteiro.x = ir(this.ponteiro.x, this.ponteiro.alvoX, 2.5);
+    this.ponteiro.y = ir(this.ponteiro.y, this.ponteiro.alvoY, 2.5);
+    const giro = this.giro + this.ponteiro.x * 0.07;
+    const inclinacao = this.inclinacao + this.ponteiro.y * 0.05;
+    const plano = Math.cos(inclinacao) * this.distancia;
+    this.camera.position.set(Math.sin(giro) * plano, Math.sin(inclinacao) * this.distancia,
+      Math.cos(giro) * plano).add(this.centro);
     this.camera.lookAt(this.centro);
     this.camera.setViewOffset(largura, altura, this.desvio.x * largura, this.desvio.y * altura, largura, altura);
     this.render.render(this.cena, this.camera);
@@ -314,7 +322,6 @@ export class Galaxia {
     this.geometriaAnel.dispose();
     this.luzSuave.dispose();
     this.gelo.dispose();
-    this.nucleo.material.map?.dispose();
     this.render.dispose();
   }
 }

@@ -1,6 +1,7 @@
 /** Onde fica cada música na galáxia. Sem desenho: só contas. */
 
 import type { ResumoPartitura } from "../api";
+import { matizDoTom } from "../universo/cenario";
 
 export interface Planeta {
   id: number;
@@ -33,11 +34,10 @@ export function lugarNaGalaxia(indice: number, total: number): { orbita: number;
 export const orbitasUsadas = (total: number) => (total ? lugarNaGalaxia(total - 1, total).orbita + 1 : 0);
 
 export function criarPlaneta(p: ResumoPartitura): Planeta {
-  const quintas = p.tom ?? p.tonalidade_quintas ?? 0;
   return {
     id: p.id, favorita: p.favorita,
     raio: Math.min(1.25, 0.5 + Math.sqrt(p.compassos) * 0.09),
     brilho: Math.min(1, Math.sqrt(p.segundos_treinados / TREINO_CHEIO)),
-    matiz: ((((quintas % 12) + 12) % 12) / 12 + 0.58) % 1,
+    matiz: matizDoTom(p.tom ?? p.tonalidade_quintas ?? 0),
   };
 }

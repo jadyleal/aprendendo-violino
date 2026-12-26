@@ -2,9 +2,10 @@
 
 import {
   AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry,
-  DirectionalLight, Fog, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
-  Points, PointsMaterial, RingGeometry, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, WebGLRenderer,
+  DirectionalLight, Fog, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator,
+  Points, PointsMaterial, RingGeometry, Scene, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer,
 } from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { nomeAltura } from "../musica/alturas";
 import { CORDAS } from "../musica/digitacao";
@@ -79,7 +80,9 @@ export class Cena {
   private livres: Bloco[] = [];
   private geometrias = new Map<number, BufferGeometry>();
   private cartazes = new Map<string, CanvasTexture>();
-  private barras: { linha: Mesh; numero: Sprite }[] = [];
+  private barras: { linha: Mesh; numero: Sprite; arco: Mesh<TorusGeometry, MeshBasicMaterial> }[] = [];
+  private ambiente;
+  private formaDoArco: TorusGeometry;
   private aneis: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
   private cordas: Mesh<CylinderGeometry, MeshBasicMaterial>[] = [];
   private bordas: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
@@ -100,6 +103,13 @@ export class Cena {
     this.render = new WebGLRenderer({ canvas: tela, alpha: true, antialias: !leve, powerPreference: "high-performance" });
     this.ritmo = ritmoDaPista(x);
     const { cena } = this;
+    // Reflexos de estúdio: as notas parecem peças polidas, não papel.
+    const gerador = new PMREMGenerator(this.render);
+    this.ambiente = gerador.fromScene(new RoomEnvironment(), 0.03);
+    gerador.dispose();
+    cena.environment = this.ambiente.texture;
+    cena.environmentIntensity = 0.75;
+    this.formaDoArco = new TorusGeometry(LARGURA / 2 + 0.35, 0.075, 8, leve ? 32 : 64, Math.PI);
     cena.fog = new Fog("#0b0a1e", HORIZONTE * 0.55, HORIZONTE);
     // Luz baixa e de frente: a face da frente brilha e o topo fica mais escuro, dando volume.
     cena.add(new AmbientLight("#ffffff", 0.9));
@@ -224,7 +234,7 @@ export class Cena {
     b = this.livres.pop();
     if (!b) {
       const corpo = new Mesh<BufferGeometry, MeshStandardMaterial>(this.pegarGeometria(1),
-        new MeshStandardMaterial({ roughness: 0.35, metalness: 0.15, transparent: true }));
+        new MeshStandardMaterial({ roughness: 0.16, metalness: 0.3, transparent: true }));
       const placa = this.novaPlaca(this.pegarCartaz("?", "", "#ffffff", ""));
       const grupo = new Group();
       grupo.add(corpo, placa);
@@ -394,14 +404,21 @@ export class Cena {
       linha.rotation.x = -Math.PI / 2;
       const numero = this.novaPlaca(this.pegarCartaz("1", "", "#aab1d6", ""));
       numero.scale.setScalar(0.8);
-      this.cena.add(linha, numero);
-      this.barras.push({ linha, numero });
+      // Um arco por compasso: atravessá-los dá a sensação de velocidade.
+      const arco = new Mesh(this.formaDoArco, new MeshBasicMaterial({
+        color: "#8f7bff", transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false,
+      }));
+      this.cena.add(linha, numero, arco);
+      this.barras.push({ linha, numero, arco });
     }
-    this.barras.forEach(({ linha, numero }, i) => {
+    this.barras.forEach(({ linha, numero, arco }, i) => {
       const v = visiveis[i];
-      linha.visible = numero.visible = !!v;
+      linha.visible = numero.visible = arco.visible = !!v;
       if (!v) return;
       linha.position.set(0, 0.02, v.z);
+      arco.position.set(0, 0, v.z);
+      // Some antes de chegar à linha: nada cobre as notas que se tocam agora.
+      arco.material.opacity = 0.95 * Math.min(1, Math.max(0, (HORIZONTE + v.z) / 14)) * Math.min(1, Math.max(0, (-5 - v.z) / 7));
       numero.position.set(-LARGURA / 2 + 0.3, 0.3, v.z);
       numero.material.map = this.pegarCartaz(String(v.k + 1), "", "#aab1d6", "");
       numero.material.opacity = Math.min(1, Math.max(0, (HORIZONTE + v.z) / 12));
@@ -429,6 +446,8 @@ export class Cena {
     for (const b of this.livres) b.corpo.material.dispose();
     for (const g of this.geometrias.values()) g.dispose();
     for (const t of this.cartazes.values()) t.dispose();
+    this.formaDoArco.dispose();
+    this.ambiente.dispose();
     this.render.dispose();
   }
 

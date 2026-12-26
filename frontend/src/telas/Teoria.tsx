@@ -12,6 +12,7 @@ import type { TipoExercicio } from "../musica/exercicios";
 import { type Topico, criarEscala, explicarArmadura } from "../musica/teoria";
 import type { Conteudo, Modo } from "../musica/tipos";
 import { irPara } from "../rota";
+import { useCenario } from "../universo/cenario";
 import { ExplorarViolino } from "../violino/ExplorarViolino";
 
 interface Pagina { id: Topico; titulo: string; resumo: string; texto: ReactNode; exercicio: TipoExercicio }
@@ -218,6 +219,7 @@ function TelaLicao({ pagina, estrelas, erro, aoResponder }: {
 }) {
   const estrela = estrelas.find((e) => e.topico === pagina.id)!;
   const seguidas = Math.round(estrela.brilho * META);
+  useCenario({ tipo: "estrela", brilho: estrela.brilho, acesa: estrela.acesa });
   const proxima = proximaApagada(estrelas, pagina.id);
   // Só festeja a estrela que acendeu nesta visita, não a que já veio acesa.
   const respondeu = useRef(false);
@@ -228,7 +230,7 @@ function TelaLicao({ pagina, estrelas, erro, aoResponder }: {
 
   return (
     <>
-      <nav className="trilha" aria-label="Lições">
+      <nav className="trilha sob-estrela" aria-label="Lições">
         <a href="#/teoria">← Constelação</a>
         <ol>
           {estrelas.map((e) => (
