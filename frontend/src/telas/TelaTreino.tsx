@@ -18,9 +18,13 @@ import { contarSequencia } from "../treino/recompensas";
 import { useSessao } from "../treino/sessao";
 import { useGravacao } from "../treino/useGravacao";
 import { useTreino } from "../treino/useTreino";
+import { Violino3D } from "../violino/Violino3D";
+import { lugarDaNota } from "../violino/medidas";
 
 /** Celular deitado: não sobra altura para a partitura. */
 const BAIXA = "(max-height: 500px)";
+/** Ao lado da pista só cabe o violino em tela larga. */
+const CABE_VIOLINO = "(min-width: 1100px) and (min-height: 600px)";
 const RETRATO = "(orientation: portrait) and (max-width: 700px)";
 
 export function TelaTreino({ partitura, tom }: {
@@ -71,6 +75,11 @@ export function TelaTreino({ partitura, tom }: {
   const proxima = execucao.notas[indiceEm(execucao.notas, evento.inicio) + 1];
   const bpm = partitura.andamentos.filter((_, k) =>
     k === 0 || inicioDoAndamento(partitura, execucao, k) <= evento.inicio + 1e-6).at(-1)!.bpm;
+  const cabeViolino = useMidia(CABE_VIOLINO);
+  const noBraco = (n: typeof nota | undefined) =>
+    (n?.digitada?.digitacao ? lugarDaNota(n.altura, n.digitada.digitacao) : null);
+  const alcance = useMemo(() => execucao.notas.reduce((maior, n) => Math.max(maior,
+    n.digitada?.digitacao ? lugarDaNota(n.altura, n.digitada.digitacao).semitons : 0), 7), [execucao]);
   const altas = execucao.notas.filter((n) => (n.digitada?.digitacao?.posicao ?? 1) > 1).length;
   const semSolucao = execucao.notas.filter((n) => !n.digitada?.digitacao).length;
 
@@ -206,6 +215,9 @@ export function TelaTreino({ partitura, tom }: {
           <p key={sequencia} className={`sequencia${sequencia % 10 === 0 ? " marco" : ""}`}>
             <strong>{sequencia}</strong> seguidas!
           </p>
+        )}
+        {em3d && p.violino && cabeViolino && (
+          <Violino3D className="ao-lado" controles={false} alcance={alcance} atual={noBraco(nota)} proximo={noBraco(proxima)} />
         )}
         <div className="recados">
           {gravando && (
@@ -355,6 +367,11 @@ export function TelaTreino({ partitura, tom }: {
             <Caixa marcada={p.mostrarPartitura} aoMudar={(mostrarPartitura) => mudar({ mostrarPartitura })}>
               Mostrar a partitura
             </Caixa>
+            {em3d && cabeViolino && (
+              <Caixa marcada={p.violino} aoMudar={(violino) => mudar({ violino })}>
+                Mostrar o violino com o lugar do dedo
+              </Caixa>
+            )}
             <Caixa marcada={p.elementosGrandes} aoMudar={(elementosGrandes) => mudar({ elementosGrandes })}>
               Notas maiores
             </Caixa>

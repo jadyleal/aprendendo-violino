@@ -1,6 +1,6 @@
 /** Digitação na primeira posição e, só para o que não cabe nela, nas posições altas da corda Mi. */
 
-import { MIDI_ESCRITA_MAX, grau, midi } from "./alturas";
+import { MIDI_ESCRITA_MAX, grau, midi, moverGrau } from "./alturas";
 import { TICKS_SEMINIMA } from "./tempo";
 import type { Altura, Compasso, Corda, Dedo, Digitacao, Evento, Variante } from "./tipos";
 
@@ -22,6 +22,21 @@ const DEDOS: Record<number, [Dedo, Variante | null][]> = {
   6: [[3, "alto"], [4, "baixo"]],
   7: [[4, "normal"]],
 };
+
+export interface LugarDoMolde { semitons: number; dedo: Dedo; variante: Variante | null }
+/** Todos os lugares da primeira posição, da corda solta ao dedo 4. */
+export const MOLDE: LugarDoMolde[] = Object.entries(DEDOS).flatMap(([semitons, dedos]) =>
+  dedos.map(([dedo, variante]) => ({ semitons: Number(semitons), dedo, variante })));
+
+/** A nota de um lugar da primeira posição. A letra acompanha o dedo; o sinal acerta o som. */
+export function notaDoMolde(corda: number, l: LugarDoMolde): { altura: Altura; digitacao: Digitacao } {
+  const { id, solta } = CORDAS[corda]!;
+  const natural = moverGrau(solta, l.dedo, 0);
+  return {
+    altura: { ...natural, alteracao: midi(solta) + l.semitons - midi(natural) },
+    digitacao: { corda: id, dedo: l.dedo, posicao: 1, variante: l.variante },
+  };
+}
 
 /**
  * Semitons da corda solta até o dedo 1 normal, em cada posição (escala maior da corda).
@@ -50,6 +65,10 @@ export function descreverDigitacao(d: Digitacao): string {
   const posicao = d.posicao > 1 ? `, ${d.posicao}ª posição` : "";
   return `corda ${nomeCorda(d.corda)}, dedo ${d.dedo}${variante}${posicao}`;
 }
+
+/** Curto, para caber no desenho: "2↑". */
+export const textoDaDigitacao = (d: Digitacao) =>
+  `${d.dedo}${d.variante === "baixo" ? "↓" : d.variante === "alto" ? "↑" : ""}`;
 
 export const mesmaDigitacao = (a: Digitacao, b: Digitacao) =>
   a.corda === b.corda && a.dedo === b.dedo && a.posicao === b.posicao && a.variante === b.variante;

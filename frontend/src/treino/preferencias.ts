@@ -20,6 +20,8 @@ const PADRAO = {
   elementosGrandes: false,
   reduzirEfeitos: false,
   pendulo: true,
+  /** Violino com o dedo aceso, ao lado da pista. */
+  violino: true,
   /** Com fones, a melodia pode tocar durante a gravação sem entrar no microfone. */
   fones: false,
 };

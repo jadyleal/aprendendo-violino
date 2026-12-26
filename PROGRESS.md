@@ -25,7 +25,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | 8. Pista em 3D, treino em tela cheia e recompensas (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
 | 9. Biblioteca em galáxia, menu de nave e saltos entre telas (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
 | 10. Teoria como constelação (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
-| 11. Violino em 3D com o lugar do dedo | A fazer; conferir as posições |
+| 11. Violino em 3D com o lugar do dedo (aprovada em 26/12/2026) | Implementada; falta conferir as medidas em um violino real |
 | 12. Endereço seguro (HTTPS) para o microfone no celular | A fazer por último, por escolha do usuário |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
@@ -156,6 +156,13 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - O dedo impresso na partitura não é lido; a digitação vem do motor.
 - Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
 - Sem PDF e sem manuscritos. Um erro repetido em duas leituras limpas, em compasso que fecha, pode passar sem aviso.
+
+## Etapa 11: violino em 3D
+- Medidas reais de um violino 4/4, em milímetros (`violino/medidas.ts`): corda de 328, tampo ao cavalete 195, espelho de 270. O lugar do dedo é calculado pela física da corda (afinação igual), não desenhado à mão; um teste confere que o som do lugar marcado é o da nota escrita.
+- O modelo é feito por contas (`modelo.ts`), sem arquivo de terceiros. Sol à esquerda, como quem toca vê. Sem trastes nem marcas no braço.
+- No treino aparece só com pista 3D e tela de 1100 px ou mais, e pode ser escondido. Sem 3D, a lição e a página da música mostram um braço plano nas mesmas medidas.
+- No Chrome, em cópia isolada: 61 quadros por segundo com pista e violino juntos, gravação com os mesmos resultados de antes, acessibilidade, 390 px.
+- **Não verificado:** medidas em um violino real (variam uns 2 mm; violinos menores, 3/4 ou 1/2, têm outras distâncias) e computador sem placa de vídeo dedicada.
 
 ## Etapa 10: constelação da teoria
 - `constelacao/pontos.ts` guarda o caminho (o "f" do violino) e a conta do brilho; `cena.ts` desenha; `MapaConstelacao.tsx` põe um link de verdade sobre cada estrela. O desenho mede os painéis e ocupa só a faixa livre.

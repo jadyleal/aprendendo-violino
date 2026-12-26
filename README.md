@@ -50,6 +50,9 @@ Na página da música ou no treino, escolha em **Tocar no tom**. Notas, dedos, c
 
 Se aparecer o aviso de que as notas parecem estar em outra tonalidade, confira e corrija antes: o tom pedido é calculado a partir dela.
 
+## Violino em 3D
+No treino, em tela larga, o violino ao lado da pista acende o lugar do dedo; o anel marca a próxima nota. Dá para esconder em **Ajustes**. Na página da música, abra **Ver no violino**. Em Teoria, **Cordas e dedos** mostra o lugar de cada dedo, com a distância da pestana em um violino inteiro (4/4).
+
 ## Teoria
 **Teoria** explica notas, cordas e dedos, ritmo, compassos, tonalidade e escalas, com exercícios. Cada lição é uma estrela da constelação: ela acende com 5 respostas certas seguidas e não apaga mais. Em Escalas, escolha a tonalidade e clique em **Salvar e treinar**. Dentro de uma música, abra **Entender este trecho** para a explicação da nota selecionada.
 

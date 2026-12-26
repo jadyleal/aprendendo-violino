@@ -12,6 +12,7 @@ import type { TipoExercicio } from "../musica/exercicios";
 import { type Topico, criarEscala, explicarArmadura } from "../musica/teoria";
 import type { Conteudo, Modo } from "../musica/tipos";
 import { irPara } from "../rota";
+import { ExplorarViolino } from "../violino/ExplorarViolino";
 
 interface Pagina { id: Topico; titulo: string; resumo: string; texto: ReactNode; exercicio: TipoExercicio }
 
@@ -265,6 +266,7 @@ function TelaLicao({ pagina, estrelas, erro, aoResponder }: {
         </Exercicio>
       </div>
       {pagina.id === "escalas" && <Escalas />}
+      {pagina.id === "violino" && <ExplorarViolino />}
     </>
   );
 }

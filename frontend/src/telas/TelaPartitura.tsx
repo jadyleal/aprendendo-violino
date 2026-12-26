@@ -24,6 +24,8 @@ import type { Conteudo, Evento, Modo, Partitura } from "../musica/tipos";
 import { nomeTonalidade } from "../musica/tonalidade";
 import { transpor } from "../musica/transposicao";
 import { irPara, useConfirmarSaida, useTitulo } from "../rota";
+import { Violino3D } from "../violino/Violino3D";
+import { descreverLugar, lugarDaNota } from "../violino/medidas";
 import { TelaTreino } from "./TelaTreino";
 
 interface Props {
@@ -161,6 +163,7 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
   const [aprovados, setAprovados] = useState<ReadonlySet<number>>(new Set());
   const [menuAberto, setMenuAberto] = useState(false);
   const [inteira, setInteira] = useState(false);
+  const [verViolino, setVerViolino] = useState(false);
   const setores = useMemo((): SetorNaTela[] => {
     if (!conferencia) return [];
     return [...compassosPorSetor(conteudo.compassos)].map(([id, compassos]) => {
@@ -373,6 +376,12 @@ export function Editor({ inicial, editando, salva, conferencia }: PropsEditor) {
         <Detalhes evento={evento} nota={nota} quintas={compasso.quintas}
           prolongamento={ehProlongamento(conteudo, selecao.c, selecao.i)}
           agir={editando ? agir : null} />
+        {!conferencia && (
+          <details className="entender" onToggle={(e) => setVerViolino(e.currentTarget.open)}>
+            <summary>Ver no violino</summary>
+            {verViolino && <NoViolino evento={evento} nota={nota} />}
+          </details>
+        )}
         <details className="entender">
           <summary>Entender este trecho</summary>
           <dl>
@@ -481,6 +490,20 @@ function Detalhes({ evento, nota, quintas, prolongamento, agir }: {
           </select>
         </label>
       )}
+    </div>
+  );
+}
+
+function NoViolino({ evento, nota }: { evento: Evento; nota: NotaDigitada | null }) {
+  const d = nota?.digitacao;
+  const lugar = evento.altura && d ? lugarDaNota(evento.altura, d) : null;
+  return (
+    <div className="no-violino">
+      <Violino3D atual={lugar} alcance={Math.max(7, lugar?.semitons ?? 0)} />
+      <p role="status">
+        {lugar ? <><strong>{nomeAltura(evento.altura!)}</strong>: {descreverDigitacao(d!)}. {descreverLugar(d!.corda, lugar.semitons)}</>
+          : evento.altura ? "Esta nota fica fora do alcance do violino." : "Pausa: nenhum dedo."}
+      </p>
     </div>
   );
 }

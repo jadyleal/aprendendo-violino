@@ -1,6 +1,6 @@
 /** Gera MusicXML a partir dos eventos. Usado para desenhar a partitura. */
 
-import { nomeCorda, type NotaDigitada } from "./digitacao";
+import { nomeCorda, textoDaDigitacao, type NotaDigitada } from "./digitacao";
 import { FIGURAS, TICKS_SEMINIMA, agrupar, ehQuialtera, ticksDaFigura } from "./tempo";
 import type { Conteudo, Corda, Evento } from "./tipos";
 
@@ -11,8 +11,7 @@ const escapar = (s: string) =>
 
 /** Dedo com seta quando ele fica fora do lugar mais comum. */
 export function textoDedo({ digitacao: d }: NotaDigitada): string {
-  if (!d) return "?";
-  return `${d.dedo}${d.variante === "baixo" ? "↓" : d.variante === "alto" ? "↑" : ""}`;
+  return d ? textoDaDigitacao(d) : "?";
 }
 
 function andamentoXml(bpm: number, pulso: number): string {

@@ -784,6 +784,25 @@ a.astro:hover { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5), 0 0 26px rgb(143 1
 [data-calmo] .medidor .pontas { animation: none; }
 .licoes .pontas { width: 3rem; height: 3rem; }
 
+/* Violino em 3D. */
+.violino { display: grid; gap: 0.5rem; }
+.violino-tela { height: 26rem; border-radius: 1rem; background: radial-gradient(60% 50% at 50% 45%, rgb(111 91 255 / 0.22), transparent); cursor: grab; touch-action: pan-y; }
+.violino-tela:active { cursor: grabbing; }
+.violino-tela canvas { display: block; width: 100%; height: 100%; }
+.violino-tela > p { padding-top: 45%; text-align: center; }
+.violino-controles { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
+.violino.plano svg { width: 100%; height: 26rem; }
+.explorar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: center; gap: 1.25rem; }
+.explorar > div:last-child { display: grid; gap: 1rem; }
+.explorar fieldset { margin: 0; padding: 0; border: 0; }
+.explorar legend { padding: 0 0 0.4rem; color: var(--texto-suave); }
+.explorar .opcoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.explorar .opcoes button { min-width: 3.25rem; padding: 0 0.75rem; border-width: 2px; }
+.explorar [role="status"] strong { font-size: 1.3rem; }
+.no-violino { display: grid; gap: 0.75rem; padding-top: 0.75rem; }
+.violino.ao-lado { position: absolute; top: 3rem; bottom: 0; left: -1rem; width: min(20rem, 24vw); mask-image: linear-gradient(transparent, #000 14%); }
+.violino.ao-lado .violino-tela { height: 100%; background: none; }
+
 .licao ul { margin: 0; padding-left: 1.5rem; }
 .licao p, .licao ul { max-width: 65ch; }
 .exercicio .opcoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
