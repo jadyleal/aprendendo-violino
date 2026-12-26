@@ -73,7 +73,7 @@ test("explica a nota dentro da música", () => {
   expect(explicar(c, 0, 0)[0]!.texto).toContain("não faz parte");
 });
 
-test.each(["leitura", "digitacao", "ritmo", "compasso", "armadura"] as TipoExercicio[])(
+test.each(["leitura", "digitacao", "ritmo", "compasso", "armadura", "escala"] as TipoExercicio[])(
   "exercício %s: sempre há uma só resposta certa", (tipo) => {
     const certas = new Set<string>();
     let anterior = null;
@@ -88,6 +88,16 @@ test.each(["leitura", "digitacao", "ritmo", "compasso", "armadura"] as TipoExerc
     }
     expect(certas.size).toBeGreaterThanOrEqual(6);
   });
+
+test("exercício de escala: a explicação lista as sete notas, e a certa é uma delas", () => {
+  for (let k = 0; k < 400; k++) {
+    const q = criarQuestao("escala");
+    const [, notas, certa] = /: (.*)\. A \dª é (.*)\.$/.exec(q.explicacao)!;
+    expect(notas!.split(/, | e /)).toHaveLength(7);
+    expect(notas!.split(/, | e /)).toContain(certa);
+    expect(q.opcoes[q.certa]).toBe(certa);
+  }
+});
 
 test("a outra digitação possível nunca aparece como errada", () => {
   for (let k = 0; k < 400; k++) {

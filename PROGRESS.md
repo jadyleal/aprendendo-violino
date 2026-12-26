@@ -24,7 +24,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | 7. Gravação com avaliação, pêndulo, atalhos e fundo de espaço (pedido em 25/12/2026) | Implementada; falta validar com violino real |
 | 8. Pista em 3D, treino em tela cheia e recompensas (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
 | 9. Biblioteca em galáxia, menu de nave e saltos entre telas (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
-| 10. Teoria como constelação | A fazer |
+| 10. Teoria como constelação (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
 | 11. Violino em 3D com o lugar do dedo | A fazer; conferir as posições |
 | 12. Endereço seguro (HTTPS) para o microfone no celular | A fazer por último, por escolha do usuário |
 
@@ -71,6 +71,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Retomada: vale o compasso em que o último treino da música parou, em qualquer aparelho. Terminar a música volta ao começo.
 - O histórico sobrevive à partitura apagada, com o título copiado. Registra prática, nunca acertos ao tocar.
 - Teoria: explicações do trecho e respostas dos exercícios são calculadas pelo motor (`musica/teoria.ts`, `musica/exercicios.ts`), não escritas à mão. O placar dos exercícios vale só para a visita.
+- Estrelas da teoria: cinco certas seguidas acendem a lição; errar antes disso zera a contagem, e depois de acesa ela não apaga. Fica no banco (`lesson`, migração 006), igual em todos os aparelhos e incluída na cópia de segurança. Nenhuma lição fica trancada. Escalas ganhou exercício próprio, para seguir a mesma regra.
 - Escalas geradas entram na biblioteca como partituras comuns; pedir a mesma de novo abre a que já existe.
 
 - Mudança de tom: calculada na interface (`musica/transposicao.ts`) a partir da original; o banco guarda só a escolha. Regras em MUSIC_ENGINE.md.
@@ -155,6 +156,11 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - O dedo impresso na partitura não é lido; a digitação vem do motor.
 - Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
 - Sem PDF e sem manuscritos. Um erro repetido em duas leituras limpas, em compasso que fecha, pode passar sem aviso.
+
+## Etapa 10: constelação da teoria
+- `constelacao/pontos.ts` guarda o caminho (o "f" do violino) e a conta do brilho; `cena.ts` desenha; `MapaConstelacao.tsx` põe um link de verdade sobre cada estrela. O desenho mede os painéis e ocupa só a faixa livre.
+- No Chrome, em cópia isolada: acender com cinco seguidas, zerar ao errar, estrela acesa ao voltar, arrastar sem abrir lição, acessibilidade, 390 px em pé e 844×390 deitado, lista sem 3D, 60 quadros por segundo.
+- **Não verificado:** celular real.
 
 ## Etapa 9: galáxia
 - `galaxia/orbitas.ts` decide lugar, tamanho, brilho e cor (puro, testado); `cena.ts` desenha; `MapaGalaxia.tsx` põe um botão de verdade sobre cada planeta, para funcionar com teclado e leitor de tela.

@@ -6,7 +6,7 @@ import {
   RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, Vector3, WebGLRenderer,
 } from "three";
 import { type Planeta, lugarNaGalaxia, orbitasUsadas, raioDaOrbita } from "./orbitas";
-import { criarSuperficie } from "./textura";
+import { brilho, criarSuperficie } from "./textura";
 
 /** Onde o planeta aparece na tela, em pixels. */
 export interface NaTela { x: number; y: number; raio: number; distancia: number }
@@ -42,19 +42,6 @@ function faixasDoAnel(): CanvasTexture {
     g.arc(256, 256, r, 0, 2 * Math.PI);
     g.stroke();
   }
-  return new CanvasTexture(tela);
-}
-
-function brilho(): CanvasTexture {
-  const tela = document.createElement("canvas");
-  tela.width = tela.height = 128;
-  const g = tela.getContext("2d")!;
-  const luz = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  luz.addColorStop(0, "rgb(255 255 255 / 1)");
-  luz.addColorStop(0.35, "rgb(255 255 255 / 0.45)");
-  luz.addColorStop(1, "rgb(255 255 255 / 0)");
-  g.fillStyle = luz;
-  g.fillRect(0, 0, 128, 128);
   return new CanvasTexture(tela);
 }
 

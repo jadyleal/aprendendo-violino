@@ -1,14 +1,16 @@
 /** Perguntas de teoria geradas na hora. As respostas certas vêm do motor musical. */
 
-import { LETRAS, MIDI_MAX, MIDI_MIN, NOME_LETRA, midi, nomeAltura } from "./alturas";
+import { LETRAS, MIDI_MAX, MIDI_MIN, NOME_LETRA, midi, moverGrau, nomeAltura } from "./alturas";
 import { candidatos, descreverDigitacao, mesmaDigitacao } from "./digitacao";
 import { colocar, criarConteudo } from "./edicao";
-import { emPulsos, explicarArmadura, explicarFormula, lugarNaPauta, pulsosDoCompasso } from "./teoria";
+import {
+  emPulsos, explicarArmadura, explicarFormula, juntar, lugarNaPauta, pulsosDoCompasso, tonica,
+} from "./teoria";
 import { TICKS_SEMINIMA, nomeDuracao, ticksDaFigura } from "./tempo";
-import type { Altura, Conteudo, Figura } from "./tipos";
+import type { Altura, Conteudo, Figura, Modo } from "./tipos";
 import { nomeTonalidade } from "./tonalidade";
 
-export type TipoExercicio = "leitura" | "digitacao" | "ritmo" | "compasso" | "armadura";
+export type TipoExercicio = "leitura" | "digitacao" | "ritmo" | "compasso" | "armadura" | "escala";
 
 export interface Questao {
   pergunta: string;
@@ -110,6 +112,25 @@ function gerar(tipo: TipoExercicio, sorteio: Sorteio): Questao {
         pergunta: "Qual tonalidade maior usa esta armadura?", conteudo: compasso(null, { quintas }),
         ...comOpcoes(nomeTonalidade(quintas, "maior"), todas.map((q) => nomeTonalidade(q, "maior")), sorteio),
         explicacao: explicarArmadura(quintas, "maior"),
+      };
+    }
+    case "escala": {
+      const quintas = escolher([-4, -3, -2, -1, 0, 1, 2, 3, 4], sorteio);
+      const modo = escolher<Modo>(["maior", "menor"], sorteio);
+      const inicio = tonica(quintas, modo);
+      const notas = [0, 1, 2, 3, 4, 5, 6].map((k) => moverGrau(inicio, k, quintas));
+      const semOitava = (a: Altura) => nomeAltura(a).slice(0, -1);
+      const k = escolher([1, 2, 3, 4, 5, 6], sorteio);
+      const nota = notas[k]!;
+      // A mesma letra com outro sinal é o engano mais comum.
+      const vizinhas = [-1, 1].map((d) => ({ ...nota, alteracao: nota.alteracao + d }))
+        .filter((a) => Math.abs(a.alteracao) <= 1);
+      const nome = `${nomeTonalidade(quintas, modo)}${modo === "menor" ? " natural" : ""}`;
+      return {
+        pergunta: `Na escala de ${nome}, que começa nesta nota, qual é a ${k + 1}ª nota?`,
+        conteudo: compasso(inicio, { quintas }),
+        ...comOpcoes(semOitava(nota), [...vizinhas, ...notas].map(semOitava), sorteio),
+        explicacao: `${nome}: ${juntar(notas.map(semOitava))}. A ${k + 1}ª é ${semOitava(nota)}.`,
       };
     }
   }

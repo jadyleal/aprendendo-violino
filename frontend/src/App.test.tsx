@@ -142,3 +142,39 @@ test("nomes de tonalidade", () => {
   expect(nomeTonalidade(3, "menor")).toBe("Fá♯ menor");
   expect(() => nomeTonalidade(8, "maior")).toThrow(RangeError);
 });
+
+test("teoria: a estrela acende com cinco certas seguidas e aponta a próxima lição", async () => {
+  location.hash = "#/teoria/ritmo";
+  const resposta = (seguidas: number, acesa = false): [number, unknown] => [200, { topico: "ritmo", seguidas, acesa }];
+  simularApi({
+    "GET /api/acesso": [[200, LOCAL]], "GET /api/licoes": [[200, [{ topico: "ritmo", seguidas: 3, acesa: false }]]],
+    "POST /api/licoes/ritmo/respostas": [resposta(4), [500, null], resposta(5, true)],
+  });
+  render(<App />);
+  await screen.findByText("3 de 5 certas seguidas.");
+  const responder = () => fireEvent.click(document.querySelector(".opcoes button")!);
+  responder();
+  await screen.findByText("4 de 5 certas seguidas.");
+  fireEvent.click(screen.getByText("Próxima pergunta"));
+  responder();
+  await screen.findByText(/Esta resposta não foi guardada/);
+  screen.getByText("4 de 5 certas seguidas.");
+  fireEvent.click(screen.getByText("Próxima pergunta"));
+  responder();
+  await screen.findByText("Estrela acesa!");
+  expect(screen.getByText("Próxima: Compassos →").getAttribute("href")).toBe("#/teoria/compasso");
+  expect(screen.queryByText(/não foi guardada/)).toBeNull();
+  location.hash = "";
+});
+
+test("teoria sem 3D mostra as lições em lista, com o que já foi aceso", async () => {
+  location.hash = "#/teoria";
+  simularApi({
+    "GET /api/acesso": [[200, LOCAL]], "GET /api/licoes": [[200, [{ topico: "pauta", seguidas: 5, acesa: true }]]],
+  });
+  render(<App />);
+  await screen.findByText("Estrela acesa");
+  screen.getByText(/1 de 6 estrelas acesas/);
+  expect(screen.getAllByText("Apagada")).toHaveLength(5);
+  location.hash = "";
+});

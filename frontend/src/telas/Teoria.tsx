@@ -1,15 +1,19 @@
-import { type ReactNode, useMemo, useState } from "react";
-import { criarPartitura, listarPartituras } from "../api";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type Licao, criarPartitura, listarLicoes, listarPartituras, responderLicao } from "../api";
 import { CampoTonalidade } from "../componentes/CampoTonalidade";
 import { Exercicio } from "../componentes/Exercicio";
 import { Pauta } from "../componentes/Pauta";
+import { MapaConstelacao } from "../constelacao/MapaConstelacao";
+import { Pontas } from "../constelacao/Pontas";
+import { type Estrela, META, criarEstrelas, proximaApagada } from "../constelacao/pontos";
+import { temWebGL } from "../galaxia/vista";
 import { digitar } from "../musica/digitacao";
 import type { TipoExercicio } from "../musica/exercicios";
 import { type Topico, criarEscala, explicarArmadura } from "../musica/teoria";
 import type { Conteudo, Modo } from "../musica/tipos";
 import { irPara } from "../rota";
 
-interface Pagina { id: Topico; titulo: string; resumo: string; texto: ReactNode; exercicio?: TipoExercicio }
+interface Pagina { id: Topico; titulo: string; resumo: string; texto: ReactNode; exercicio: TipoExercicio }
 
 const PAGINAS: Pagina[] = [
   {
@@ -107,7 +111,7 @@ const PAGINAS: Pagina[] = [
     ),
   },
   {
-    id: "escalas", titulo: "Escalas", resumo: "Montar e treinar escalas.",
+    id: "escalas", titulo: "Escalas", resumo: "Montar e treinar escalas.", exercicio: "escala",
     texto: (
       <>
         <p>
@@ -124,31 +128,143 @@ const PAGINAS: Pagina[] = [
   },
 ];
 
+const TOPICOS = PAGINAS.map((p) => p.id);
+const tituloDe = (t: Topico) => PAGINAS.find((p) => p.id === t)!.titulo;
+
+const situacao = (e: Estrela) => (e.acesa ? "Estrela acesa"
+  : e.brilho ? `${Math.round(e.brilho * META)} de ${META} seguidas` : "Apagada");
+
 export function Teoria({ topico }: { topico: string | null }) {
+  const [licoes, setLicoes] = useState<Licao[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
+  const estrelas = useMemo(() => criarEstrelas(TOPICOS, licoes), [licoes]);
+
+  useEffect(() => {
+    let vivo = true;
+    listarLicoes().then((l) => vivo && setLicoes(l),
+      (e: Error) => vivo && setErro(`Não foi possível ver as estrelas já acesas. ${e.message}`));
+    return () => { vivo = false; };
+  }, []);
+
+  const responder = useCallback((t: Topico, certa: boolean) => {
+    responderLicao(t, certa).then((l) => {
+      setErro(null);
+      setLicoes((lista) => [...lista.filter((x) => x.topico !== l.topico), l]);
+    }, (e: Error) => setErro(`Esta resposta não foi guardada. ${e.message}`));
+  }, []);
+
   const pagina = PAGINAS.find((p) => p.id === topico);
-  if (!pagina)
+  if (!pagina) return <Ceu estrelas={estrelas} erro={erro} />;
+  return <TelaLicao key={pagina.id} pagina={pagina} estrelas={estrelas} erro={erro} aoResponder={responder} />;
+}
+
+function Ceu({ estrelas, erro }: { estrelas: Estrela[]; erro: string | null }) {
+  const [emCena, setEmCena] = useState(temWebGL);
+  const acima = useRef<HTMLDivElement>(null);
+  const abaixo = useRef<HTMLDivElement>(null);
+  const semSuporte = useCallback(() => setEmCena(false), []);
+  const nomes = useMemo(() => estrelas.map((e, k) => ({
+    titulo: PAGINAS[k]!.titulo, resumo: PAGINAS[k]!.resumo, situacao: situacao(e),
+  })), [estrelas]);
+  const acesas = estrelas.filter((e) => e.acesa).length;
+  const proxima = proximaApagada(estrelas);
+  const contagem = acesas === estrelas.length ? "Todas as estrelas acesas"
+    : `${acesas} de ${estrelas.length} estrelas acesas`;
+
+  if (!emCena)
     return (
       <>
         <h1>Teoria</h1>
-        <ul className="partituras">
-          {PAGINAS.map((p) => (
-            <li key={p.id}>
-              <h2><a href={`#/teoria/${p.id}`}>{p.titulo}</a></h2>
-              <p>{p.resumo}</p>
+        <p className="suave">{contagem}. Cada lição acende com {META} respostas certas seguidas.</p>
+        {erro && <p className="erro" role="alert">{erro}</p>}
+        <ul className="partituras licoes">
+          {estrelas.map((e, k) => (
+            <li key={e.topico}>
+              <Pontas acesas={Math.round(e.brilho * META)} inteira={e.acesa} />
+              <h2><a href={`#/teoria/${e.topico}`}>{nomes[k]!.titulo}</a></h2>
+              <p>{nomes[k]!.resumo}</p>
+              <p className="suave">{nomes[k]!.situacao}</p>
             </li>
           ))}
         </ul>
       </>
     );
   return (
+    <div className="galaxia constelacao">
+      <MapaConstelacao estrelas={estrelas} nomes={nomes} acima={acima} abaixo={abaixo} aoFalhar={semSuporte} />
+      <div ref={acima} className="comando">
+        <h1>Teoria</h1>
+        <p className="suave">{contagem}</p>
+      </div>
+      {erro && <p className="recado erro" role="alert">{erro}</p>}
+      <div ref={abaixo} className="partida">
+        {proxima && (
+          <a className="continuar" href={`#/teoria/${proxima}`}>
+            <span>{acesas || estrelas.some((e) => e.brilho) ? "Próxima lição" : "Começar por"}</span>
+            <strong>{tituloDe(proxima)}</strong>
+          </a>
+        )}
+        <p className="suave">
+          A constelação tem a forma do “f” do violino. Cada lição acende com {META} respostas certas seguidas.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function TelaLicao({ pagina, estrelas, erro, aoResponder }: {
+  pagina: Pagina; estrelas: Estrela[]; erro: string | null; aoResponder: (t: Topico, certa: boolean) => void;
+}) {
+  const estrela = estrelas.find((e) => e.topico === pagina.id)!;
+  const seguidas = Math.round(estrela.brilho * META);
+  const proxima = proximaApagada(estrelas, pagina.id);
+  // Só festeja a estrela que acendeu nesta visita, não a que já veio acesa.
+  const respondeu = useRef(false);
+  const [festa, setFesta] = useState(false);
+  useEffect(() => {
+    if (estrela.acesa && respondeu.current) setFesta(true);
+  }, [estrela.acesa]);
+
+  return (
     <>
-      <nav><a href="#/teoria">← Teoria</a></nav>
-      <article className="painel licao">
-        <h1>{pagina.titulo}</h1>
-        {pagina.texto}
-      </article>
+      <nav className="trilha" aria-label="Lições">
+        <a href="#/teoria">← Constelação</a>
+        <ol>
+          {estrelas.map((e) => (
+            <li key={e.topico} className={e.acesa ? "acesa" : ""}>
+              <a href={`#/teoria/${e.topico}`} title={tituloDe(e.topico)}
+                aria-current={e.topico === pagina.id ? "page" : undefined}
+                aria-label={`${tituloDe(e.topico)}: ${situacao(e).toLowerCase()}`}>
+                <Pontas acesas={Math.round(e.brilho * META)} inteira={e.acesa} />
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <div className="licao-tela">
+        <article className="painel licao">
+          <h1>{pagina.titulo}</h1>
+          {pagina.texto}
+        </article>
+        <Exercicio tipo={pagina.exercicio} aoResponder={(certa) => {
+          if (!estrela.acesa) respondeu.current = true;
+          aoResponder(pagina.id, certa);
+        }}>
+          <div className={`medidor${festa ? " festa" : ""}`}>
+            <Pontas acesas={seguidas} inteira={estrela.acesa} />
+            <p role="status">
+              {festa ? <strong>Estrela acesa!</strong> : estrela.acesa ? "Esta estrela já está acesa. Pratique à vontade."
+                : seguidas ? `${seguidas} de ${META} certas seguidas.`
+                : `Acerte ${META} seguidas para acender a estrela.`}
+              {estrela.acesa && (proxima
+                ? <> <a href={`#/teoria/${proxima}`}>Próxima: {tituloDe(proxima)} →</a></>
+                : " A constelação está completa.")}
+            </p>
+          </div>
+          {erro && <p className="erro" role="alert">{erro}</p>}
+        </Exercicio>
+      </div>
       {pagina.id === "escalas" && <Escalas />}
-      {pagina.exercicio && <Exercicio key={pagina.id} tipo={pagina.exercicio} />}
     </>
   );
 }

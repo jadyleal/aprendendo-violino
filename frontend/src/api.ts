@@ -103,6 +103,16 @@ export const salvarSessao = (id: string, d: DadosSessao) =>
 export const lerRetomada = (id: number) =>
   pedir<{ compasso: number | null }>(`/partituras/${id}/retomada`);
 
+export interface Licao {
+  topico: string;
+  /** Acertos seguidos até a estrela acender. */
+  seguidas: number;
+  acesa: boolean;
+}
+export const listarLicoes = () => pedir<Licao[]>("/licoes");
+export const responderLicao = (topico: string, certa: boolean) =>
+  pedir<Licao>(`/licoes/${topico}/respostas`, comCorpo("POST", { certa }));
+
 export type EstadoImportacao =
   "recebendo" | "na_fila" | "processando" | "pronta" | "falhou" | "concluida";
 

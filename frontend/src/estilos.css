@@ -723,6 +723,67 @@ h3 { margin: 0; font-size: 1rem; }
 .semana i { height: 0.75rem; border-radius: 0.4rem; background: var(--re); }
 .treinos li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.3rem 0; overflow-wrap: anywhere; }
 
+/* Teoria: cada lição é uma estrela; o desenho fica por baixo dos links. */
+a.astro { position: absolute; top: 0; left: 0; border-radius: 50%; color: var(--texto); text-decoration: none; }
+a.astro:hover { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5), 0 0 26px rgb(143 155 255 / 0.6); }
+.astro > span {
+  position: absolute;
+  top: calc(100% + 0.2rem);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 11rem;
+  padding: 0.25rem 0.8rem 0.35rem;
+  border-radius: 1rem;
+  background: rgb(9 11 24 / 0.72);
+  line-height: 1.3;
+  text-align: center;
+  transform: translateX(-50%);
+}
+.astro > :is(.esquerda, .direita) { top: 50%; left: 100%; justify-items: start; max-width: 8rem; text-align: left; transform: translateY(-50%); }
+.astro > .esquerda { right: 100%; left: auto; justify-items: end; text-align: right; }
+.astro strong { font-size: 1.05rem; }
+.astro small { color: var(--texto-suave); font-size: 0.82rem; }
+.astro em { color: var(--texto-suave); font-size: 0.78rem; font-style: normal; }
+.astro.acesa :is(strong, em) { color: #ffd27a; }
+.astro.acesa strong { text-shadow: 0 0 16px rgb(255 190 90 / 0.8); }
+@media (max-width: 700px) {
+  .constelacao .comando p { padding: 0.1rem 0.9rem; border-radius: 1rem; background: rgb(9 11 24 / 0.72); }
+  .astro small { display: none; }
+}
+@media (max-height: 560px) {
+  .constelacao .comando { top: 0.8rem; }
+  .constelacao .partida { inset: 0.5rem 0.75rem auto auto; width: auto; transform: none; }
+  .constelacao .partida .continuar { padding: 0.35rem 1rem; }
+  .astro :is(small, em) { display: none; }
+}
+.pontas { display: block; width: 100%; height: 100%; overflow: visible; }
+.pontas polygon { fill: #171c3d; stroke: #7f8fe0; stroke-width: 2; stroke-linejoin: round; transition: fill 0.4s, stroke 0.4s; }
+.pontas .acesa { fill: #ffc65c; stroke: #ffe3ab; }
+.pontas.inteira { filter: drop-shadow(0 0 0.4rem rgb(255 190 90 / 0.8)); }
+.pontas.inteira .acesa { stroke: #ffc65c; }
+.trilha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; }
+.trilha ol { display: flex; flex: 0 1 26rem; margin: 0; padding: 0; list-style: none; }
+.trilha li { position: relative; display: grid; flex: 1; justify-items: center; }
+.trilha li + li::before { content: ""; position: absolute; top: 50%; right: calc(50% + 1.15rem); left: calc(-50% + 1.15rem); height: 2px; background: #3a4384; }
+.trilha li.acesa + li::before { background: #ffc65c; box-shadow: 0 0 8px rgb(255 190 90 / 0.8); }
+.trilha li a { display: block; width: 2.75rem; height: 2.75rem; padding: 0.55rem; border-radius: 50%; }
+.trilha li a:hover { background: var(--borda); }
+.trilha [aria-current] { padding: 0.3rem; box-shadow: 0 0 0 2px var(--texto-suave); }
+.licao-tela { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); align-items: start; gap: 1.25rem; }
+.licao-tela > * { min-width: 0; }
+.medidor { display: flex; align-items: center; gap: 1rem; }
+.medidor .pontas { flex: none; width: 4.5rem; height: 4.5rem; }
+.medidor.festa .pontas { animation: acender 1.1s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.medidor strong { color: #ffd27a; font-size: 1.25rem; }
+@keyframes acender {
+  0% { transform: scale(0.3) rotate(-200deg); filter: drop-shadow(0 0 0 #fff); }
+  55% { transform: scale(1.5) rotate(20deg); filter: drop-shadow(0 0 2.5rem #ffd27a); }
+}
+[data-calmo] .medidor .pontas { animation: none; }
+.licoes .pontas { width: 3rem; height: 3rem; }
+
 .licao ul { margin: 0; padding-left: 1.5rem; }
 .licao p, .licao ul { max-width: 65ch; }
 .exercicio .opcoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }

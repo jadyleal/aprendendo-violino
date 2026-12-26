@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
-from . import acesso, copia, importacoes, partituras, treinos
+from . import acesso, copia, importacoes, licoes, partituras, treinos
 from .db import conectar, migrar
 from .exemplo import criar_exemplo
 from .reconhecimento import reconhecer
@@ -187,6 +187,16 @@ def criar_app(
         dados: treinos.DadosSessao, con: Con,
     ) -> None:
         treinos.gravar(con, sessao_id, dados)
+
+    @protegidas.get("/licoes")
+    def listar_licoes(con: Con) -> list[licoes.Licao]:
+        return licoes.listar(con)
+
+    @protegidas.post("/licoes/{topico}/respostas")
+    def responder_licao(
+        topico: licoes.Topico, resposta: licoes.Resposta, con: Con
+    ) -> licoes.Licao:
+        return licoes.responder(con, topico, resposta.certa)
 
     @protegidas.get("/importacoes")
     def listar_importacoes(con: Con) -> importacoes.ListaImportacoes:

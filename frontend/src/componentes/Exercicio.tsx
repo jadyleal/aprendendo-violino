@@ -1,11 +1,15 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type TipoExercicio, criarQuestao } from "../musica/exercicios";
 import { Pauta } from "./Pauta";
 
 const NENHUMA_DIGITACAO: never[] = [];
 const INICIO = { c: 0, i: 0 };
 
-export function Exercicio({ tipo }: { tipo: TipoExercicio }) {
+export function Exercicio({ tipo, aoResponder, children }: {
+  tipo: TipoExercicio; aoResponder?: (certa: boolean) => void;
+  /** Entre o título e a pergunta. */
+  children?: ReactNode;
+}) {
   const [questao, setQuestao] = useState(() => criarQuestao(tipo));
   const [resposta, setResposta] = useState<number | null>(null);
   const [placar, setPlacar] = useState({ certas: 0, total: 0 });
@@ -14,6 +18,7 @@ export function Exercicio({ tipo }: { tipo: TipoExercicio }) {
   function responder(k: number) {
     if (resposta !== null) return;
     setResposta(k);
+    aoResponder?.(k === questao.certa);
     setPlacar((p) => ({ certas: p.certas + (k === questao.certa ? 1 : 0), total: p.total + 1 }));
   }
 
@@ -23,6 +28,7 @@ export function Exercicio({ tipo }: { tipo: TipoExercicio }) {
         <h2 id="titulo-exercicio">Exercício</h2>
         {placar.total > 0 && <span className="suave">{placar.certas} de {placar.total} certas</span>}
       </div>
+      {children}
       <p>{questao.pergunta}</p>
       <Pauta conteudo={questao.conteudo} digitacoes={NENHUMA_DIGITACAO} selecao={INICIO}
         aoSelecionar={() => undefined} rotulo="Pauta da pergunta" />

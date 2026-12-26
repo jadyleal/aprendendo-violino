@@ -51,7 +51,7 @@ Na página da música ou no treino, escolha em **Tocar no tom**. Notas, dedos, c
 Se aparecer o aviso de que as notas parecem estar em outra tonalidade, confira e corrija antes: o tom pedido é calculado a partir dela.
 
 ## Teoria
-**Teoria** explica notas, cordas e dedos, ritmo, compassos, tonalidade e escalas, com exercícios. Em Escalas, escolha a tonalidade e clique em **Salvar e treinar**. Dentro de uma música, abra **Entender este trecho** para a explicação da nota selecionada.
+**Teoria** explica notas, cordas e dedos, ritmo, compassos, tonalidade e escalas, com exercícios. Cada lição é uma estrela da constelação: ela acende com 5 respostas certas seguidas e não apaga mais. Em Escalas, escolha a tonalidade e clique em **Salvar e treinar**. Dentro de uma música, abra **Entender este trecho** para a explicação da nota selecionada.
 
 ## Editar
 Abra uma música e clique em **Editar**, ou crie uma em **Nova partitura**. Escolha a duração, escreva as notas pelos botões ou pelo teclado (A a G) e salve. Os atalhos estão na própria tela. O que sobra do compasso vira pausa. Se a música tiver sido salva em outro aparelho, a aplicação avisa em vez de sobrescrever.
