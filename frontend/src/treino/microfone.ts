@@ -44,7 +44,7 @@ function explicar(e: unknown): string {
 }
 
 export async function abrirMicrofone(
-  ctx: AudioContext, aoReceber: (x: Float32Array, t: number) => void, aoPerder: () => void,
+  ctx: AudioContext, aoReceber: (x: Float32Array, t: number) => void, aoPerder: () => void, corteHz = 150,
 ): Promise<Microfone> {
   let fluxo: MediaStream | null = null;
   const parar = () => fluxo?.getTracks().forEach((f) => f.stop());
@@ -63,10 +63,10 @@ export async function abrirMicrofone(
       URL.revokeObjectURL(endereco);
     }
     const entrada = ctx.createMediaStreamSource(fluxo);
-    // Tira ronco de rede elétrica e batidas na mesa, abaixo do Sol3.
+    // Tira ronco de rede elétrica e batidas na mesa. O corte de sempre fica abaixo do Sol3.
     const filtro = ctx.createBiquadFilter();
     filtro.type = "highpass";
-    filtro.frequency.value = 150;
+    filtro.frequency.value = corteHz;
     const captura = new AudioWorkletNode(ctx, "captura", { channelCount: 1, channelCountMode: "explicit" });
     const mudo = ctx.createGain();
     mudo.gain.value = 0;

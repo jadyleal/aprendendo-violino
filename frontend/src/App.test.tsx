@@ -167,6 +167,22 @@ test("teoria: a estrela acende com cinco certas seguidas e aponta a próxima li�
   location.hash = "";
 });
 
+test("afinador: sem microfone ainda dá os sons, e a corda escolhida muda o alvo", async () => {
+  location.hash = "#/afinador";
+  simularApi({ "GET /api/acesso": [[200, LOCAL]] });
+  render(<App />);
+  await screen.findByText("Usar o microfone neste aparelho");
+  expect(screen.queryByRole("button", { name: "Ligar microfone" })).toBeNull();
+  screen.getByLabelText("Ouvir a Lá");
+  const sol = screen.getByRole("button", { name: /^Sol/ });
+  fireEvent.click(sol);
+  expect(sol.getAttribute("aria-pressed")).toBe("true");
+  screen.getByText("196,0 Hz é o som certo");
+  fireEvent.click(sol);
+  screen.getByText(/descobre a corda sozinho/);
+  location.hash = "";
+});
+
 test("teoria sem 3D mostra as lições em lista, com o que já foi aceso", async () => {
   location.hash = "#/teoria";
   simularApi({

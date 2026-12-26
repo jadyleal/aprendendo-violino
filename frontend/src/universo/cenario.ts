@@ -12,7 +12,9 @@ export type Cenario =
   | { tipo: "cristais"; dias: number[] }
   /** A música vista do espaço ou, treinando, de cima do chão. */
   | { tipo: "planeta"; id: number; matiz: number; pouso: boolean; andando: boolean }
-  | { tipo: "estrela"; brilho: number; acesa: boolean };
+  | { tipo: "estrela"; brilho: number; acesa: boolean }
+  /** As cravelhas de perto. `girar`: 1 aperta, -1 solta, 0 não mexe. `som` vai de 0 a 1. */
+  | { tipo: "cravelhas"; corda: number | null; girar: -1 | 0 | 1; som: number; afinadas: number[] };
 
 const CEU: Cenario = { tipo: "ceu" };
 let pedido: Cenario = CEU;

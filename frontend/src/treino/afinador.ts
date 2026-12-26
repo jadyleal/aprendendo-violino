@@ -20,11 +20,11 @@ export function volume(x: Float32Array): number {
 }
 
 /** Frequência em Hz, ou nulo quando não há uma nota clara. */
-export function detectarHz(x: Float32Array, taxa: number): number | null {
+export function detectarHz(x: Float32Array, taxa: number, hzMin = HZ_MIN, hzMax = HZ_MAX): number | null {
   if (volume(x) < VOLUME_MIN) return null;
   const n = x.length;
-  const menor = Math.max(2, Math.floor(taxa / HZ_MAX));
-  const maior = Math.min(Math.ceil(taxa / HZ_MIN), n >> 1);
+  const menor = Math.max(2, Math.floor(taxa / hzMax));
+  const maior = Math.min(Math.ceil(taxa / hzMin), n >> 1);
   const nsdf = new Float32Array(maior + 2);
   // Energia das duas partes comparadas, atualizada a cada atraso.
   let energia = 0;

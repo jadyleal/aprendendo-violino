@@ -2,7 +2,7 @@
 Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa.
 
 **Última atualização:** 26/12/2026
-**Situação:** primeira versão completa. Redesenho em 3D de todas as telas (etapa 13) implementado e testado; aguardando a avaliação do usuário. Código publicado em github.com/jadyleal/aprendendo-violino.
+**Situação:** primeira versão completa. Afinador (etapa 14) implementado e testado com som sintético; falta o violino real. Código publicado em github.com/jadyleal/aprendendo-violino.
 
 ## Etapas
 | Etapa | Situação |
@@ -28,6 +28,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | 11. Violino em 3D com o lugar do dedo (aprovada em 26/12/2026) | Implementada; falta conferir as medidas em um violino real |
 | 12. Endereço seguro (HTTPS) para o microfone no celular (Android) | Implementada; falta validar em um celular real |
 | 13. Redesenho com universo 3D em todas as telas (pedido em 26/12/2026) | Implementada; aguardando avaliação do usuário |
+| 14. Afinador (pedido em 26/12/2026) | Implementada; falta testar com violino real |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -157,6 +158,18 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - O dedo impresso na partitura não é lido; a digitação vem do motor.
 - Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
 - Sem PDF e sem manuscritos. Um erro repetido em duas leituras limpas, em compasso que fecha, pode passar sem aviso.
+
+## Etapa 14: afinador
+Pedido do usuário em 26/12/2026.
+- Menu **Afinar** (`telas/Afinador.tsx`). `afinador/afinacao.ts` faz as contas, sem microfone nem tela; `useAfinador.ts` liga o microfone. Nada é gravado, guardado nem enviado.
+- Usa o mesmo detector do treino, com janela de 85 ms e a partir de 95 Hz, para ler corda frouxa. O ponteiro é a mediana de nove leituras; afinada é ficar a até 5 centésimos por 0,6 s. A marca cai se a corda sair do lugar.
+- **Não aconselha quando não sabe:** entre duas cordas, pergunta qual foi; se a pessoa escolheu Mi e tocou Lá, avisa. Assim não manda apertar a corda errada.
+- Duas cordas vizinhas soando juntas parecem uma terceira, mais grave (Lá e Mi viram um Lá3). O medidor reconhece pelos harmônicos que faltam e ignora.
+- Cravelha acima de 50 centésimos de distância, microafinador abaixo. Sentido de giro (violino em pé, de frente: para longe aperta; microafinador horário aperta) conferido pela geometria e em duas fontes: violinspiration.com e dummies.com.
+- Som de referência sem vibrato por corda. Enquanto ele toca, o microfone não mede, para não dar o próprio aplicativo por afinado. Funciona também no celular sem endereço seguro.
+- Cenário `cravelhas`: a cravelha da corda da vez, com a seta do sentido, e a corda vibrando conforme o volume real. No modelo do violino, as cordas agora chegam às cravelhas pela boca da caixa.
+- Verificado com som sintético: erro menor que 1 centésimo nas quatro cordas, dentro e fora do lugar; no Chrome, os conselhos, a troca de corda, permissão negada e desligar o microfone ao sair.
+- **Não verificado:** violino, microfone e celular reais.
 
 ## Etapa 13: universo 3D em todas as telas
 Pedido: o app ainda tinha "cara de site", simples, sem 3D nem animações com profundidade.

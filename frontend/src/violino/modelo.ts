@@ -191,7 +191,12 @@ function cavalete(): BufferGeometry {
   return g;
 }
 
-export interface ModeloDoViolino { grupo: Group; liberar: () => void }
+export interface ModeloDoViolino {
+  grupo: Group;
+  /** Cabeça da cravelha de cada corda, de Sol a Mi. */
+  cravelhas: Mesh[];
+  liberar: () => void;
+}
 
 export function criarModelo(): ModeloDoViolino {
   const grupo = new Group();
@@ -294,16 +299,31 @@ export function criarModelo(): ModeloDoViolino {
     return [...cima, new Vector3(-12, y, 2), new Vector3(12, y, 2)].reverse();
   })), materiais.ebano).material.side = 2;
 
+  // Boca da caixa, por onde as cordas chegam às cravelhas.
+  const boca = [3, 20, 50, 80];
+  por(grade(boca.length, 2, (l, c) => {
+    const y = boca[l]!;
+    return new Vector3((c ? 1 : -1) * (8 - y * 0.04), y, frenteDaCaixa(y) + 0.25);
+  }), materiais.vazio).material.side = 2;
+  const pino = new CylinderGeometry(2.2, 2.2, 14, 12).rotateZ(Math.PI / 2);
+  for (let k = 0; k < 4; k++) {
+    const { cravelha } = pontasDaCorda(k);
+    const m = por(pino, materiais.ebano);
+    m.position.set(0, cravelha.y, cravelha.z - 2);
+    m.scale.x = 1 - cravelha.y / 250;
+  }
+
   // Cravelhas: Sol e Ré à esquerda, Lá e Mi à direita.
   const haste = new CylinderGeometry(2.6, 3.6, 46, 14).rotateZ(Math.PI / 2);
   const cabeca = new SphereGeometry(1, 18, 12);
-  ([[-1, 14, -6], [-1, 52, -15], [1, 34, -10], [1, 68, -20]] as const).forEach(([lado, y, z]) => {
+  const cravelhas = ([[-1, 14, -6], [-1, 52, -15], [1, 68, -20], [1, 34, -10]] as const).map(([lado, y, z]) => {
     const h = por(haste, materiais.ebano);
     h.position.set(lado * 14, y, z);
     if (lado < 0) h.rotation.y = Math.PI;
     const c = por(cabeca, materiais.ebano);
     c.position.set(lado * 41, y, z);
     c.scale.set(9, 7.5, 3.4);
+    return c;
   });
 
   const cav = por(cavalete(), materiais.osso);
@@ -329,7 +349,7 @@ export function criarModelo(): ModeloDoViolino {
   pe.position.set(-50, FUNDO_CORPO + 14, 14);
 
   return {
-    grupo,
+    grupo, cravelhas,
     liberar: () => {
       grupo.traverse((o) => (o as Mesh).geometry?.dispose());
       Object.values(materiais).forEach((m) => m.dispose());
@@ -339,11 +359,19 @@ export function criarModelo(): ModeloDoViolino {
   };
 }
 
+/** Superfície da frente da caixa das cravelhas, a mesma das seções da voluta. */
+function frenteDaCaixa(y: number): number {
+  const secoes = [[1, 6], [20, 4], [50, -4], [84, -18]] as const;
+  const k = Math.max(1, secoes.findIndex(([ate]) => y <= ate));
+  const [[y0, z0], [y1, z1]] = [secoes[k - 1]!, secoes[k]!];
+  return z0 + ((z1 - z0) * (y - y0)) / (y1 - y0);
+}
+
 /** Do cavalete ao estandarte, e da pestana à cravelha. */
 export function pontasDaCorda(corda: number): { cravelha: Vector3; estandarte: Vector3 } {
-  const [y, z] = ([[14, -4], [52, -12], [68, -17], [34, -8]] as const)[corda]!;
+  const y = ([14, 52, 68, 34] as const)[corda]!;
   return {
-    cravelha: new Vector3((corda - 1.5) * 3.4, y, z),
+    cravelha: new Vector3((corda - 1.5) * 3.4, y, frenteDaCaixa(y) + 2.6),
     estandarte: new Vector3((corda - 1.5) * 9, -390, 51 - ((corda - 1.5) * 9) ** 2 / 60),
   };
 }

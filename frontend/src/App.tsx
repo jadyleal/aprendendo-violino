@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type EstadoAcesso, verAcesso } from "./api";
 import { Acesso } from "./acesso";
+import { Afinador } from "./telas/Afinador";
 import { Biblioteca } from "./telas/Biblioteca";
 import { MenuNave } from "./componentes/MenuNave";
 import { useRelevo } from "./universo/relevo";
@@ -15,7 +16,7 @@ import { TelaPartitura } from "./telas/TelaPartitura";
 import { Teoria } from "./telas/Teoria";
 
 const TITULOS: Record<string, string> = {
-  "": "Biblioteca", teoria: "Teoria", progresso: "Progresso", importar: "Importar", nova: "Nova partitura",
+  "": "Biblioteca", teoria: "Teoria", progresso: "Progresso", importar: "Importar", afinador: "Afinador", nova: "Nova partitura",
   importacao: "Conferir importação",
 };
 
@@ -94,6 +95,7 @@ function Tela({ rota, acesso, aoPerderAcesso }: {
   if (teoria) return <Teoria topico={teoria[1] ?? null} />;
   if (rota === "/progresso") return <Progresso aoPerderAcesso={aoPerderAcesso} />;
   if (rota === "/importar") return <Importar />;
+  if (rota === "/afinador") return <Afinador />;
   if (rota === "/nova") return <NovaPartitura />;
   return <Biblioteca acesso={acesso} aoPerderAcesso={aoPerderAcesso} />;
 }

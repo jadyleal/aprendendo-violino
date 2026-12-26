@@ -1,5 +1,5 @@
 /** Passo a passo para abrir o endereço seguro no celular, onde o microfone funciona. */
-export function ComoGravar({ endereco }: { endereco: string }) {
+export function ComoGravar({ endereco, botao = "Gravar" }: { endereco: string; botao?: string }) {
   const { host, hostname } = new URL(endereco);
   return (
     <div className="como-gravar">
@@ -11,7 +11,7 @@ export function ComoGravar({ endereco }: { endereco: string }) {
         <li>Toque em <strong>Abrir endereço seguro</strong>.</li>
         <li>No aviso “Sua conexão não é particular”, toque em <strong>Avançado</strong>.</li>
         <li>Confira se o endereço é <strong>{hostname}</strong> e toque em <strong>Ir para {hostname} (não seguro)</strong>.</li>
-        <li>Se pedir, digite o PIN. Depois toque em <strong>Gravar</strong> e permita o microfone.</li>
+        <li>Se pedir, digite o PIN. Depois toque em <strong>{botao}</strong> e permita o microfone.</li>
       </ol>
       <a className="botao" href={endereco}>Abrir endereço seguro</a>
       <p className="suave">

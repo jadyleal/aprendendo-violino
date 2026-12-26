@@ -1,7 +1,7 @@
 # Aprendendo Violino
 Aplicação pessoal para aprender violino, inspirada em jogos musicais. Roda no computador e pode ser aberta no celular pela mesma rede.
 
-**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição sempre que possível; as mais altas só para notas acima do Si5), importação por foto ou MusicXML, editor para criar e corrigir músicas, treino com pista em 3D, som, metrônomo com pêndulo e gravação pelo microfone, que mostra as notas certas e erradas, favoritas, mudança de tom, histórico de treino, teoria com exercícios e cópia de segurança. O andamento está em [PROGRESS.md](PROGRESS.md).
+**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição sempre que possível; as mais altas só para notas acima do Si5), importação por foto ou MusicXML, editor para criar e corrigir músicas, treino com pista em 3D, som, metrônomo com pêndulo e gravação pelo microfone, que mostra as notas certas e erradas, afinador, favoritas, mudança de tom, histórico de treino, teoria com exercícios e cópia de segurança. O andamento está em [PROGRESS.md](PROGRESS.md).
 
 ## Requisitos
 Windows, [Python](https://www.python.org/downloads/) 3.14 e [Node.js](https://nodejs.org) 26. São gratuitos: baixe, instale com as opções padrão e siga em frente. Se faltar algum, `iniciar.cmd` avisa.
@@ -39,6 +39,14 @@ Na primeira vez, dê dois cliques em `instalar-reconhecimento.cmd` (baixa cerca 
 4. Clique em **Salvar na biblioteca**.
 
 Funciona melhor com partituras impressas de uma melodia só, fotografadas de frente, em foco e sem sombras. A leitura pode errar mesmo onde não há aviso. Não lê manuscritos nem PDF. Arquivos MusicXML (`.musicxml`, `.xml`, `.mxl`) entram pelo mesmo botão e não precisam do reconhecimento.
+
+## Afinar
+Abra **Afinar** no menu, clique em **Ligar microfone** e toque uma corda solta por vez. O ponteiro mostra se ela está grave ou aguda, e o violino mostra qual cravelha girar e para que lado. No meio, em dourado, está afinada.
+- O aplicativo descobre a corda sozinho. Se ela for nova ou estiver muito frouxa, escolha qual é antes.
+- **Ouvir** toca o som certo da corda, para afinar de ouvido.
+- O Lá de referência é 440 Hz. Mudá-lo vale também para o treino.
+
+No celular, o microfone precisa do endereço seguro, como em **Gravar pelo celular**.
 
 ## Treinar
 Abra uma música e clique em **Treinar**. A nota deve ser tocada quando o começo dela chega à linha branca.

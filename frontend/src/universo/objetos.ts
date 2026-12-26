@@ -217,17 +217,17 @@ function sinal(texto: string): CanvasTexture {
 }
 
 /** Violino completo, com cordas, em pé e com o meio na origem; 1 unidade é metade da altura. */
-export function criarViolino(): { grupo: Group; liberar: () => void } {
+export function criarViolino() {
   const modelo = criarModelo();
   const corpo = new Group();
   corpo.add(modelo.grupo);
-  const aco = new MeshStandardMaterial({ color: "#e8e4da", metalness: 0.85, roughness: 0.25 });
+  const acos = CORDAS.map(() => new MeshStandardMaterial({ color: "#e8e4da", metalness: 0.85, roughness: 0.25 }));
   const cilindro = new CylinderGeometry(1, 1, 1, 6, 1, true);
   for (let k = 0; k < 4; k++) {
     const { cravelha, estandarte } = pontasDaCorda(k);
     const [topo, base] = [0, -CORDA_MM].map((y) => new Vector3(xDaCorda(k, y), y, zDaCorda(k, y))) as [Vector3, Vector3];
     for (const [a, b] of [[cravelha, topo], [topo, base], [base, estandarte]] as const) {
-      const m = new Mesh(cilindro, aco);
+      const m = new Mesh(cilindro, acos[k]);
       const d = b.clone().sub(a);
       m.position.copy(a).lerp(b, 0.5);
       m.scale.set(0.55, d.length(), 0.55);
@@ -240,10 +240,11 @@ export function criarViolino(): { grupo: Group; liberar: () => void } {
   grupo.add(corpo);
   grupo.scale.setScalar(1 / 300);
   return {
-    grupo,
+    /** `corpo` está em milímetros, como medidas.ts. */
+    grupo, corpo, acos, cravelhas: modelo.cravelhas,
     liberar() {
       cilindro.dispose();
-      aco.dispose();
+      for (const a of acos) a.dispose();
       modelo.liberar();
     },
   };
@@ -344,6 +345,119 @@ export function criarOficina(leve: boolean): Objeto<De<"oficina">> {
       violino.liberar();
       sustenido.dispose();
       bemol.dispose();
+      liberarTudo(grupo);
+    },
+  };
+}
+
+// --- Cravelhas ---
+
+/** Altura, em milímetros, que cabe no lugar reservado, e o ponto que fica no centro dele. */
+const [VISTA_MM, CENTRO_MM] = [250, 5];
+
+export function criarCravelhas(leve: boolean): Objeto<De<"cravelhas">> {
+  const grupo = new Group();
+  const violino = criarViolino();
+  const { corpo } = violino;
+  violino.grupo.scale.setScalar(1);
+  corpo.position.y = -CENTRO_MM;
+  grupo.add(violino.grupo);
+
+  // Corda soando: um fio que balança e o vulto que o olho vê em volta dele.
+  const vibrantes = CORDAS.map((cor, k) => {
+    const material = (fio: boolean) => new ShaderMaterial({
+      uniforms: { fase: { value: 0 }, folga: { value: 0 }, cor: { value: new Color(cor) }, luz: { value: 0 } },
+      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+      vertexShader: /* glsl */ `
+uniform float fase, folga; varying float vLado;
+void main() {
+  vec3 p = position; float v = sin(3.14159 * uv.y); vLado = uv.x * 2. - 1.;
+  ${fio ? "p.x += folga * v * sin(fase);" : "p.x = vLado * (folga * v + .5);"}
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+}`,
+      fragmentShader: `uniform vec3 cor; uniform float luz; varying float vLado;
+void main() { gl_FragColor = vec4(cor * luz * ${fio ? "1.8" : "(.25 + .5 * vLado * vLado)"}, 1.); }`,
+    });
+    const [topo, base] = [0, -CORDA_MM].map((y) => new Vector3(xDaCorda(k, y), y, zDaCorda(k, y))) as [Vector3, Vector3];
+    const d = base.clone().sub(topo);
+    const eixo = new Group();
+    eixo.position.copy(topo).lerp(base, 0.5);
+    eixo.position.z += 0.8;
+    eixo.quaternion.setFromUnitVectors(new Vector3(0, -1, 0), d.clone().normalize());
+    const fio = new Mesh(new CylinderGeometry(0.55, 0.55, d.length(), 6, 64, true), material(true));
+    const vulto = new Mesh(new PlaneGeometry(1, d.length(), 2, 64), material(false));
+    eixo.add(vulto, fio);
+    corpo.add(eixo);
+    return { eixo, mats: [fio.material, vulto.material], forca: 0, ouro: 0, cor: new Color(cor) };
+  });
+
+  // Seta em volta da cravelha, no sentido de girar.
+  const seta = new Group();
+  const curva = new Group();
+  const volta = 1.35 * Math.PI;
+  const corSeta = new MeshBasicMaterial({ transparent: true });
+  const arco = new Mesh(new TorusGeometry(17, 1.1, 10, leve ? 40 : 80, volta), corSeta);
+  const bico = new Mesh(new ConeGeometry(3.8, 9, 20), corSeta);
+  bico.position.set(Math.cos(volta) * 17, Math.sin(volta) * 17, 0);
+  bico.rotation.z = volta;
+  curva.add(arco, bico);
+  // Deitada no eixo da cravelha: assim ela gira de trás para a frente por cima, que é soltar.
+  curva.rotation.y = Math.PI / 2;
+  seta.add(curva);
+  corpo.add(seta);
+  const luz = halo("#ffffff", 70, 0);
+  corpo.add(luz);
+  const ouro = new Color("#ffc65c");
+  const branco = new Color("#e8e4da");
+  let [vira, fase, visivel] = [0, 0, 0];
+  let anterior = { corda: 0, girar: 1 };
+  return {
+    grupo,
+    atualizar(c, t, w, h) {
+      grupo.scale.setScalar(Math.min(h / VISTA_MM, w / 130));
+      // Mostra de lado a cravelha da vez.
+      const lado = c.corda === null ? 0 : c.corda < 2 ? 1 : -1;
+      vira = ir(vira, lado * 0.62, 2.6, t);
+      grupo.rotation.set(0.1 + 0.02 * Math.sin(t.s * 0.6), vira + 0.06 * Math.sin(t.s * 0.45), 0.03 * Math.sin(t.s * 0.37));
+      if (!t.calmo) fase += t.dt * 46;
+      vibrantes.forEach((v, k) => {
+        const afinada = c.afinadas.includes(k);
+        v.forca = ir(v.forca, c.corda === k ? c.som : 0, c.corda === k && c.som > v.forca ? 18 : 5, t);
+        v.ouro = ir(v.ouro, afinada ? 1 : 0, 4, t);
+        v.eixo.visible = v.forca > 0.01;
+        for (const m of v.mats) {
+          m.uniforms.fase!.value = fase;
+          m.uniforms.folga!.value = t.calmo ? 0 : 3.4 * v.forca;
+          m.uniforms.luz!.value = Math.min(1, v.forca * 1.6);
+          (m.uniforms.cor!.value as Color).copy(v.cor).lerp(ouro, v.ouro);
+        }
+        const aco = violino.acos[k]!;
+        aco.color.copy(branco).lerp(v.cor, c.corda === k ? 0.8 : 0.3).lerp(ouro, v.ouro);
+        aco.emissive.copy(v.cor).lerp(ouro, v.ouro);
+        aco.emissiveIntensity = Math.max(c.corda === k ? 0.7 : 0.12, v.ouro * 0.9);
+      });
+      const girando = c.corda !== null && c.girar !== 0;
+      visivel = ir(visivel, girando ? 1 : 0, 6, t);
+      if (girando) anterior = { corda: c.corda!, girar: c.girar };
+      const cravelha = violino.cravelhas[c.corda ?? anterior.corda]!;
+      const daSeta = violino.cravelhas[anterior.corda]!;
+      if (girando && !t.calmo) {
+        // Negativo leva o alto da cravelha para longe de quem olha: aperta.
+        cravelha.rotation.x -= t.dt * 0.9 * c.girar;
+        seta.rotation.x -= t.dt * 1.7 * c.girar;
+      }
+      seta.visible = visivel > 0.02;
+      seta.position.copy(daSeta.position);
+      seta.scale.set(1, 1, anterior.girar > 0 ? -1 : 1).multiplyScalar(0.7 + 0.3 * visivel);
+      corSeta.color.copy(vibrantes[anterior.corda]!.cor).multiplyScalar(1.7);
+      corSeta.opacity = visivel;
+      luz.position.copy(cravelha.position);
+      luz.material.color.copy(vibrantes[c.corda ?? anterior.corda]!.cor);
+      luz.material.opacity = ir(luz.material.opacity, c.corda === null ? 0 : 0.55, 4, t);
+      if (c.corda !== null && c.afinadas.includes(c.corda)) luz.material.color.copy(ouro);
+    },
+    liberar() {
+      violino.liberar();
       liberarTudo(grupo);
     },
   };
