@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type EstadoAcesso, verAcesso } from "./api";
 import { Biblioteca } from "./telas/Biblioteca";
+import { MenuNave } from "./componentes/MenuNave";
+import { Salto } from "./componentes/Salto";
 import { Universo } from "./componentes/Universo";
 import { useRota, useTitulo } from "./rota";
 import { EntradaPin } from "./telas/EntradaPin";
@@ -37,27 +39,22 @@ export function App() {
     rotaAnterior.current = rota;
     // Teclado e leitor de tela seguem para a tela nova, sem passar pelo menu de novo.
     principal.current?.focus({ preventScroll: true });
+    // Só a opacidade: outra animação aqui desalinharia as telas que ocupam a janela toda.
+    if (!document.documentElement.hasAttribute("data-calmo"))
+      principal.current?.animate?.([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], 520);
   }, [rota]);
 
   return (
     <>
       <Universo />
+      <Salto rota={rota} />
       <button type="button" className="pular" onClick={() => principal.current?.focus()}>
         Pular para o conteúdo
       </button>
       <header className="topo">
         <img src="/icone.svg" alt="" width="36" height="36" />
         <span>Aprendendo Violino</span>
-        {acesso?.liberado && (
-          <nav aria-label="Principal">
-            {([["/", "Biblioteca"], ["/teoria", "Teoria"], ["/progresso", "Progresso"]] as const)
-              .map(([destino, nome]) => (
-                <a key={destino} href={`#${destino}`} aria-current={
-                  (destino === "/" ? rota === "/" : rota.startsWith(destino)) ? "page" : undefined
-                }>{nome}</a>
-              ))}
-          </nav>
-        )}
+        {acesso?.liberado && <MenuNave rota={rota} />}
       </header>
       <main ref={principal} tabIndex={-1}>
         {erro ? (

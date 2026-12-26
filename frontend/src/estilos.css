@@ -546,12 +546,140 @@ progress { width: 100%; accent-color: var(--re); }
 }
 .pauta .duvida .alvo { fill: rgb(255 128 149 / 0.16); stroke: var(--erro); stroke-dasharray: 4 3; }
 
-.topo { flex-wrap: wrap; }
-.topo nav { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-left: auto; font-size: 1rem; font-weight: 400; }
-.topo nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 0.5rem; color: var(--texto); text-decoration: none; }
-.topo nav a:hover { background: var(--borda); }
-.topo nav a[aria-current] { font-weight: 700; box-shadow: inset 0 -3px var(--re); }
-@media (max-width: 480px) { .topo nav { width: 100%; margin: 0; justify-content: space-between; } }
+/* Painel de nave no lugar do menu do topo: flutua embaixo, e os ícones saltam. */
+.nave {
+  position: fixed;
+  z-index: 4;
+  bottom: max(0.8rem, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #4a4fa0;
+  border-radius: 1.6rem;
+  background: linear-gradient(180deg, rgb(48 52 112 / 0.95), rgb(17 21 46 / 0.97));
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.6), 0 0 34px rgb(111 91 255 / 0.45), inset 0 1px rgb(255 255 255 / 0.25);
+  transform: translateX(-50%);
+}
+.nave a {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 5.2rem;
+  min-height: 3.4rem;
+  border-radius: 1.1rem;
+  color: var(--texto);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.nave svg { transition: transform 0.25s cubic-bezier(0.2, 2, 0.4, 1); }
+.nave a:hover svg, .nave a:focus-visible svg { transform: translateY(-8px) scale(1.4); }
+.nave a[aria-current] { color: #ffd84a; background: rgb(255 216 74 / 0.12); }
+.nave a[aria-current] svg { filter: drop-shadow(0 0 8px #ffd84a); }
+[data-calmo] .nave svg { transition: none; }
+main { padding-bottom: 7.5rem; }
+@media (max-width: 560px) {
+  .nave { left: 0.5rem; right: 0.5rem; justify-content: space-between; padding: 0.3rem; transform: none; }
+  .nave a { flex: 1; min-width: 0; font-size: 0.72rem; }
+}
+
+.salto { position: fixed; inset: 0; z-index: 6; width: 100%; height: 100%; pointer-events: none; }
+
+/* Biblioteca em galáxia: o mapa ocupa a janela e o resto flutua. */
+body:has(.galaxia) { overflow: hidden; }
+body:has(.galaxia) .topo { position: relative; z-index: 3; border: 0; background: none; pointer-events: none; }
+body:has(.galaxia) .topo > nav { pointer-events: auto; }
+.galaxia { position: fixed; inset: 0; overflow: hidden; }
+/* z-index próprio: os planetas se ordenam entre si, sem passar por cima dos painéis. */
+.mapa { position: absolute; z-index: 0; inset: 0; cursor: grab; touch-action: none; user-select: none; }
+.mapa:active { cursor: grabbing; }
+.mapa canvas { display: block; width: 100%; height: 100%; }
+.mapa ul { margin: 0; padding: 0; list-style: none; }
+.mapa > [role="status"] { position: absolute; inset: 45% 0 auto; text-align: center; }
+button.planeta { position: absolute; top: 0; left: 0; display: block; min-height: 0; padding: 0; border-radius: 50%; background: none; }
+button.planeta[hidden] { display: none; }
+button.planeta:hover:not(:disabled) { background: none; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55), 0 0 30px rgb(143 155 255 / 0.7); }
+.planeta span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  max-width: 11rem;
+  width: max-content;
+  padding: 0.1rem 0.55rem;
+  border-radius: 1rem;
+  background: rgb(9 11 24 / 0.78);
+  color: var(--texto);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  transform: translateX(-50%);
+  transition: opacity 0.2s;
+}
+.planeta .apagado { opacity: 0; }
+.planeta:is(:hover, :focus-visible) .apagado { opacity: 1; }
+.comando {
+  position: absolute;
+  z-index: 2;
+  top: 4.2rem;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem 1rem;
+  width: min(66rem, calc(100% - 1.5rem));
+  transform: translateX(-50%);
+}
+.comando h1 { font-size: 1.5rem; }
+.comando .filtros { flex: 1 1 26rem; }
+.comando button.secundario:not([aria-pressed="true"]) { background: var(--painel); }
+.aviso-base { min-width: 1.4rem; margin-left: 0.4rem; border-radius: 1rem; background: var(--mi); color: var(--fundo); line-height: 1.4rem; }
+.galaxia .recado { position: absolute; z-index: 2; top: 38%; left: 50%; padding: 0.4rem 1.2rem; border-radius: 2rem; background: rgb(9 11 24 / 0.9); transform: translateX(-50%); }
+.galaxia .recado:empty { padding: 0; }
+.partida { position: absolute; z-index: 1; bottom: 6.6rem; left: 50%; display: grid; justify-items: center; gap: 0.5rem; width: calc(100% - 1.5rem); transform: translateX(-50%); pointer-events: none; }
+.partida > p { padding: 0.1rem 0.9rem; border-radius: 1rem; background: rgb(9 11 24 / 0.72); font-size: 0.85rem; text-align: center; }
+.partida .continuar { padding: 0.6rem 1.4rem; border-radius: 2rem; pointer-events: auto; }
+.ficha {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: max(1.5rem, calc(50% - 38rem));
+  display: grid;
+  gap: 0.75rem;
+  width: min(25rem, calc(100% - 1.5rem));
+  padding: 1.5rem;
+  border: 1px solid #4a4fa0;
+  border-radius: 1.4rem;
+  background: rgb(17 21 46 / 0.93);
+  box-shadow: 0 0 50px rgb(111 91 255 / 0.4), inset 0 1px rgb(255 255 255 / 0.2);
+  overflow-wrap: anywhere;
+  transform: perspective(1100px) translateY(-50%) rotateY(-9deg);
+  animation: ficha 0.5s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.ficha h2 { font-size: 1.6rem; }
+@keyframes ficha { from { opacity: 0; transform: perspective(1100px) translate(30%, -50%) rotateY(-55deg); } }
+[data-calmo] .ficha { animation: none; }
+.galaxia .gaveta { z-index: 5; padding-bottom: 7rem; }
+.galaxia .gaveta .painel { padding: 0; border: 0; background: none; }
+.galaxia .gaveta .celular { padding: 0; border: 0; background: none; }
+@media (max-width: 700px) {
+  .comando { top: 3.8rem; }
+  .comando h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .comando { gap: 0.4rem; }
+  .comando .filtros { display: contents; }
+  .comando .filtros input { flex: 1 1 100%; }
+  .comando :is(button, select) { flex: 1 1 auto; min-width: 0; padding: 0 0.5rem; font-size: 0.85rem; }
+  .comando .filtros select { width: 6.5rem; border: 1px solid var(--texto-suave); background: var(--fundo); color: var(--texto); }
+  .galaxia:has(.ficha) .comando { visibility: hidden; }
+  .partida .suave { font-size: 0.75rem; }
+}
+@media (max-width: 700px), (orientation: portrait) {
+  .ficha { inset: auto 0 6rem; margin: 0 auto; padding: 1.1rem; gap: 0.5rem; transform: none; animation: none; }
+}
+@media (max-height: 560px) {
+  .partida > p { display: none; }
+  .ficha { top: auto; bottom: 5.5rem; max-height: calc(100vh - 7rem); overflow-y: auto; transform: none; animation: none; }
+}
 
 .continuar {
   display: flex;

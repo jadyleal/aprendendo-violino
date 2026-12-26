@@ -23,7 +23,10 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | Dedo e posição para notas acima do Si5, com prioridade à primeira posição (pedido em 25/12/2026) | Implementada; aguardando avaliação do usuário |
 | 7. Gravação com avaliação, pêndulo, atalhos e fundo de espaço (pedido em 25/12/2026) | Implementada; falta validar com violino real |
 | 8. Pista em 3D, treino em tela cheia e recompensas (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
-| 9. Biblioteca em galáxia, menu de nave e saltos entre telas; depois, teoria e violino em 3D | Sugerida; a fazer na sequência |
+| 9. Biblioteca em galáxia, menu de nave e saltos entre telas (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
+| 10. Teoria como constelação | A fazer |
+| 11. Violino em 3D com o lugar do dedo | A fazer; conferir as posições |
+| 12. Endereço seguro (HTTPS) para o microfone no celular | A fazer por último, por escolha do usuário |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -152,6 +155,13 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - O dedo impresso na partitura não é lido; a digitação vem do motor.
 - Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
 - Sem PDF e sem manuscritos. Um erro repetido em duas leituras limpas, em compasso que fecha, pode passar sem aviso.
+
+## Etapa 9: galáxia
+- `galaxia/orbitas.ts` decide lugar, tamanho, brilho e cor (puro, testado); `cena.ts` desenha; `MapaGalaxia.tsx` põe um botão de verdade sobre cada planeta, para funcionar com teclado e leitor de tela.
+- Cor = tom, tamanho = compassos, brilho = tempo de treino (cheio com 1 h), anel = favorita. A ordem escolhida vai do sol para fora; a busca apaga os outros planetas.
+- A lista continua a um botão, é lembrada em cada aparelho e é usada sem WebGL. Importações, celular e cópia de segurança ficam na gaveta "Base".
+- Salto entre telas em `Salto.tsx`: 0,6 s por cima da tela, sem atrasar a navegação. Desligado com "Reduzir brilho e animações".
+- **Verificado:** 60 quadros por segundo com 15 músicas no computador do usuário; teclado, arraste, busca, 390 px, acessibilidade (axe). **Não verificado:** celular real e bibliotecas com centenas de músicas.
 
 ## Etapa 8: pista em 3D
 - `three` (MIT, gratuita), carregada só ao abrir o treino. `cena.ts` desenha; `Pista3D.tsx` a liga ao React com o mesmo relógio da pista plana.
