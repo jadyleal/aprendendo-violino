@@ -63,6 +63,8 @@ export function MapaConstelacao({ estrelas, nomes, acima, abaixo, aoFalhar }: {
         // Em pé, o nome vai para o lado de fora do "f": embaixo, cobriria a estrela vizinha.
         nome.classList.toggle("esquerda", emPe && l.x < largura / 2);
         nome.classList.toggle("direita", emPe && l.x >= largura / 2);
+        const sobra = Math.min(l.x, largura - l.x) - r - 4;
+        nome.style.maxWidth = emPe ? `${Math.min(128, sobra).toFixed(0)}px` : "";
         if (emPe) {
           nome.style.translate = "";
           return;
