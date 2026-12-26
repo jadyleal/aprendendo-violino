@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { nomeAltura, nomeDoMidi } from "../musica/alturas";
 import type { Execucao } from "../musica/execucao";
 import { type Situacao, type Veredito, contar } from "./avaliacao";
+import { contarSequencia, estrelas } from "./recompensas";
 import type { Resultado } from "./useGravacao";
 
 export const SITUACOES: Record<Situacao, { nome: string; sinal: string; cor: string }> = {
@@ -38,6 +39,8 @@ export function ResultadoGravacao({ resultado, execucao, quintas, titulo, aoIr, 
   const n = contar(avaliacao);
   const aRever = [...avaliacao.notas].filter(([, v]) => v.situacao !== "certa").sort(([a], [b]) => a - b);
   const { desvioGeral } = avaliacao;
+  const premio = estrelas(avaliacao);
+  const { maior } = contarSequencia(avaliacao);
 
   function ouvir(k: number, v: Veredito) {
     aoIr(execucao.notas[k]!.inicio);
@@ -49,6 +52,11 @@ export function ResultadoGravacao({ resultado, execucao, quintas, titulo, aoIr, 
   return (
     <section className="painel resultado-gravacao" aria-labelledby="titulo-resultado">
       <h2 id="titulo-resultado">Sua gravação</h2>
+      {premio !== null && (
+        <p className="estrelas-premio" role="img" aria-label={`${premio} de 3 estrelas`}>
+          {[1, 2, 3].map((k) => <span key={k} className={k <= premio ? "ganha" : ""}>★</span>)}
+        </p>
+      )}
       {n.julgadas > 0 ? (
         <p className="placar" role="status">
           <strong>{n.certa}</strong> de {n.julgadas} {n.julgadas === 1 ? "nota certa" : "notas certas"}
@@ -57,6 +65,7 @@ export function ResultadoGravacao({ resultado, execucao, quintas, titulo, aoIr, 
       ) : (
         <p role="status">Nenhuma nota inteira pôde ser avaliada. Grave um trecho mais longo.</p>
       )}
+      {maior >= 3 && <p>Maior sequência: <strong>{maior} notas certas seguidas</strong></p>}
       <ul className="situacoes">
         {(Object.keys(SITUACOES) as Situacao[]).filter((s) => n[s] > 0).map((s) => (
           <li key={s} style={{ borderColor: SITUACOES[s].cor }}>
@@ -102,7 +111,7 @@ export function ResultadoGravacao({ resultado, execucao, quintas, titulo, aoIr, 
           Ele mede a altura do som e o momento em que cada nota começa. Até 30 centésimos de diferença,
           a nota conta como afinada; até 0,12 s, no tempo. O atraso do aparelho é descontado. Em notas
           repetidas, ele confere a altura, mas não se você as separou. Notas rápidas demais ou confusas
-          ficam “sem certeza” e fora da conta. Não avalia arco, som nem postura.
+          ficam “sem certeza” e fora da conta. As estrelas vêm com 60%, 80% e 95% de notas certas. Não avalia arco, som nem postura.
         </p>
       </details>
       <div className="acoes">

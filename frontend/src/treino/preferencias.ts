@@ -15,6 +15,7 @@ const PADRAO = {
   volumeReferencia: 60,
   a4: 440,
   mostrarPartitura: true,
+  pista: "3d" as "3d" | "plana",
   orientacao: "automatica" as "automatica" | "horizontal" | "vertical",
   elementosGrandes: false,
   reduzirEfeitos: false,
@@ -28,7 +29,7 @@ const LIMITES: Partial<Record<keyof Preferencias, [number, number]>> = {
   velocidade: [25, 150], volumeMetronomo: [0, 100], volumeReferencia: [0, 100], a4: [430, 450],
 };
 const OPCOES: Partial<Record<keyof Preferencias, string[]>> = {
-  modo: ["continuo", "passo"], orientacao: ["automatica", "horizontal", "vertical"],
+  modo: ["continuo", "passo"], pista: ["3d", "plana"], orientacao: ["automatica", "horizontal", "vertical"],
 };
 
 /** Aproveita só o que for válido; o resto volta ao padrão. */

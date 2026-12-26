@@ -5,8 +5,9 @@ import { criarExecucao } from "../musica/execucao";
 import { frequencia } from "../musica/alturas";
 import type { Altura, Figura, Letra } from "../musica/tipos";
 import { detectarHz, hzParaMidi, tamanhoDaJanela } from "./afinador";
-import { avaliar, contar } from "./avaliacao";
+import { type Avaliacao, type Situacao, avaliar, contar } from "./avaliacao";
 import { Gravacao } from "./gravacao";
+import { contarSequencia, estrelas } from "./recompensas";
 import type { Passagem } from "./transporte";
 
 const TAXA = 48000;
@@ -155,4 +156,27 @@ test("arquivo .wav tem cabeçalho certo e salta as pausas", async () => {
   expect(String.fromCharCode(...bytes.slice(0, 4), ...bytes.slice(8, 12))).toBe("RIFFWAVE");
   expect([d.getUint32(24, true), d.getUint32(40, true), bytes.length]).toEqual([1000, 2000, 2044]);
   expect([d.getInt16(44, true), d.getInt16(44 + 1000, true)]).toEqual([16384, -32767]);
+});
+
+describe("recompensas", () => {
+  const com = (lista: Situacao[]): Avaliacao => ({
+    atrasoGeral: 0, desvioGeral: null,
+    notas: new Map(lista.map((situacao, k) => [k, {
+      situacao, ouvida: null, cents: null, atraso: null, inicio: k, fim: k + 1,
+    }])),
+  });
+  const vezes = (n: number, s: Situacao) => Array<Situacao>(n).fill(s);
+  test("a sequência quebra no erro e atravessa a nota incerta", () => {
+    expect(contarSequencia(com([]))).toEqual({ atual: 0, maior: 0 });
+    expect(contarSequencia(com([...vezes(5, "certa"), "errada", "certa", "incerta", "certa"])))
+      .toEqual({ atual: 2, maior: 5 });
+    expect(contarSequencia(com([...vezes(3, "certa"), "ausente"]))).toEqual({ atual: 0, maior: 3 });
+  });
+  test("estrelas por proporção de acertos; trecho curto não ganha nem perde", () => {
+    expect(estrelas(com(vezes(7, "certa")))).toBeNull();
+    expect(estrelas(com(vezes(20, "certa")))).toBe(3);
+    expect(estrelas(com([...vezes(17, "certa"), ...vezes(3, "errada")]))).toBe(2);
+    expect(estrelas(com([...vezes(12, "certa"), ...vezes(8, "ausente")]))).toBe(1);
+    expect(estrelas(com(vezes(20, "ausente")))).toBe(0);
+  });
 });

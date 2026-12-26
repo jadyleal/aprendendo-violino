@@ -22,6 +22,8 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | Notas agudas: escrita acima do Si5 e leitura de partituras como A Primavera (pedido em 25/12/2026) | Implementada; aguardando avaliação do usuário |
 | Dedo e posição para notas acima do Si5, com prioridade à primeira posição (pedido em 25/12/2026) | Implementada; aguardando avaliação do usuário |
 | 7. Gravação com avaliação, pêndulo, atalhos e fundo de espaço (pedido em 25/12/2026) | Implementada; falta validar com violino real |
+| 8. Pista em 3D, treino em tela cheia e recompensas (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
+| 9. Biblioteca em galáxia, menu de nave e saltos entre telas; depois, teoria e violino em 3D | Sugerida; a fazer na sequência |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -150,6 +152,13 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - O dedo impresso na partitura não é lido; a digitação vem do motor.
 - Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
 - Sem PDF e sem manuscritos. Um erro repetido em duas leituras limpas, em compasso que fecha, pode passar sem aviso.
+
+## Etapa 8: pista em 3D
+- `three` (MIT, gratuita), carregada só ao abrir o treino. `cena.ts` desenha; `Pista3D.tsx` a liga ao React com o mesmo relógio da pista plana.
+- Sem WebGL, ou se a placa de vídeo falhar no meio, volta sozinho à pista plana. Em telas de toque, usa menos detalhe e menos partículas.
+- `recompensas.ts`: sequência de acertos e estrelas (60%, 80%, 95%, com ao menos 8 notas julgadas). Só vêm da gravação; nota incerta não soma nem quebra a sequência.
+- `iniciar.ps1` agora instala bibliotecas novas da interface quando `package-lock.json` muda; antes, só na primeira vez.
+- **Verificado:** 60 quadros por segundo no computador do usuário gravando (RTX 3060); telas de 1440, 390 e 844 px. **Não verificado:** fluidez em celular real.
 
 ## Etapa 7: gravação e avaliação
 - `afinador.ts` acha a altura, `avaliacao.ts` julga e `gravacao.ts` guarda o som: os três são puros e testados sem microfone. `microfone.ts` captura por AudioWorklet no mesmo relógio do treino; `Transporte.passagens` diz que trecho da música soava em cada instante.

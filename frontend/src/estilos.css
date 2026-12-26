@@ -248,7 +248,6 @@ button.nota[aria-pressed="true"] { background: var(--borda); outline: 2px solid 
 .detalhes-nota { display: grid; gap: 0.75rem; }
 .detalhes-nota label { max-width: 24rem; }
 
-.treino { display: grid; gap: 0.75rem; min-width: 0; }
 /* Colunas iguais dos lados: o pêndulo não anda quando o texto muda de tamanho. */
 .agora { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.25rem 1.5rem; min-height: 2.25rem; }
 .agora > p:last-child { grid-column: 3; text-align: right; }
@@ -270,8 +269,7 @@ button.nota[aria-pressed="true"] { background: var(--borda); outline: 2px solid 
   cursor: pointer;
   touch-action: manipulation;
 }
-.pista.horizontal { height: clamp(13rem, 42vh, 24rem); }
-.pista.vertical { height: clamp(20rem, 56vh, 40rem); max-width: 34rem; margin: 0 auto; }
+.pista.vertical { max-width: 34rem; margin: 0 auto; }
 
 .transporte { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 .transporte .principal { min-width: 9rem; box-shadow: 0 0 18px rgb(74 168 255 / 0.45); }
@@ -339,14 +337,135 @@ button.gravar:hover:not(:disabled), button.gravar.ligado { background: var(--err
 .painel .caixa { display: flex; align-items: center; gap: 0.6rem; min-height: 2.25rem; color: var(--texto); }
 .painel input[type="checkbox"] { flex: none; width: 1.25rem; min-height: 1.25rem; accent-color: var(--re); }
 .painel input[type="range"] { min-height: 2rem; padding: 0; border: 0; accent-color: var(--re); }
-/* Celular deitado: pista e botões precisam caber juntos. */
-@media (orientation: landscape) and (max-height: 500px) {
-  body:has(.treino) .topo { display: none; }
-  main:has(.treino) { padding-top: 0.5rem; }
-  .treino { gap: 0.4rem; }
-  .agora { min-height: 0; }
-  .pendulo, .atalhos { display: none; }
-  .pista.horizontal { height: calc(100vh - 9.5rem); min-height: 10rem; }
+
+/* O treino ocupa a janela toda, como a cabine de uma nave: nada rola, a pista fica com a sobra. */
+body:has(.treino) { overflow: hidden; }
+body:has(.treino) .topo { display: none; }
+.treino {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem max(1rem, env(safe-area-inset-right)) max(0.6rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  overflow: hidden;
+}
+.cabine { display: flex; align-items: center; gap: 1rem; }
+.cabine .agora { flex: 1; }
+.cabine nav { max-width: 14rem; }
+.cabine nav a { display: flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; }
+.cabine nav span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cabine .ajustes { gap: 0.4rem; border-radius: 2rem; background: var(--painel); }
+.treino .pauta.compacta { flex: none; width: min(100%, 64rem); height: 9.5rem; min-height: 0; margin: 0 auto; }
+.palco { position: relative; flex: 1; min-height: 0; }
+.palco .pista { height: 100%; }
+.pista-3d { position: absolute; inset: 0; cursor: pointer; touch-action: manipulation; }
+/* Vai até as bordas da tela: o horizonte não tem moldura. */
+.pista-3d { left: calc(50% - 50vw); right: calc(50% - 50vw); }
+/* O horizonte se desfaz no espaço, sem corte reto. */
+.pista-3d canvas { display: block; width: 100%; height: 100%; mask-image: linear-gradient(transparent, #000 16%); }
+.pista-3d > [role="status"] { position: absolute; inset: 40% 0 auto; text-align: center; }
+.contagem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: min(40vh, 14rem);
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 0 40px var(--re), 0 0 90px var(--la);
+  animation: chega 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes chega { from { transform: scale(2.4); opacity: 0; } }
+.recados { position: absolute; inset: 0 0 auto; display: grid; justify-items: center; gap: 0.4rem; pointer-events: none; }
+.recados > * { padding: 0.35rem 1rem; border-radius: 2rem; background: rgb(9 11 24 / 0.85); text-align: center; }
+.sequencia {
+  position: absolute;
+  top: 18%;
+  right: max(4%, calc(50% - 30rem));
+  color: #ffd84a;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 0 18px rgb(255 216 74 / 0.7), 0 2px 4px #000;
+  pointer-events: none;
+  animation: salta 0.4s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+.sequencia strong { display: block; font-size: 4rem; line-height: 1; }
+.sequencia.marco { animation: marco 0.9s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes salta { from { transform: scale(1.35) rotate(-4deg); } }
+@keyframes marco { 0% { transform: scale(2.6) rotate(-14deg); } 60% { transform: scale(0.9) rotate(5deg); } }
+.painel-nave { display: grid; justify-items: center; gap: 0.35rem; }
+/* Painel inclinado para quem toca, com teclas que afundam. */
+.painel-nave .transporte {
+  padding: 0.6rem 1.4rem;
+  border: 1px solid #4a4fa0;
+  border-radius: 1.4rem;
+  background: linear-gradient(180deg, rgb(48 52 112 / 0.92), rgb(17 21 46 / 0.95));
+  box-shadow: 0 0 34px rgb(111 91 255 / 0.45), inset 0 1px rgb(255 255 255 / 0.25);
+}
+.painel-nave button { transition: transform 0.12s, box-shadow 0.12s, background-color 0.15s; box-shadow: 0 4px 0 rgb(0 0 0 / 0.55); }
+.painel-nave button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 0 rgb(0 0 0 / 0.55); }
+.painel-nave button:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 rgb(0 0 0 / 0.55); }
+.painel-nave .principal { min-height: 3.25rem; border-radius: 2rem; font-size: 1.15rem; box-shadow: 0 4px 0 #1c5c99, 0 0 22px rgb(74 168 255 / 0.6); }
+
+.gaveta {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 0 auto;
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  width: min(26rem, 100%);
+  padding: 1rem 1.25rem 2rem;
+  overflow-y: auto;
+  border-left: 1px solid #4a4fa0;
+  background: rgb(14 17 40 / 0.97);
+  box-shadow: -20px 0 60px rgb(0 0 0 / 0.6);
+  visibility: hidden;
+  transform: perspective(1200px) translateX(100%) rotateY(-35deg);
+  transform-origin: right;
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0s 0.35s;
+}
+.gaveta.aberta { visibility: visible; transform: none; transition-delay: 0s; }
+.gaveta .controles { display: grid; grid-template-columns: 1fr; }
+.gaveta :is(input, select) { width: 100%; }
+.gaveta input:not([type]), .gaveta input[type="number"], .gaveta select { padding: 0 0.75rem; border: 1px solid var(--texto-suave); background: var(--fundo); color: var(--texto); }
+.gaveta .caixa { display: flex; align-items: center; gap: 0.6rem; min-height: 2.25rem; color: var(--texto); }
+.gaveta label:not(.caixa) { display: grid; gap: 0.25rem; color: var(--texto-suave); }
+.gaveta input[type="checkbox"] { flex: none; width: 1.25rem; min-height: 1.25rem; accent-color: var(--re); }
+.gaveta input[type="range"] { min-height: 2rem; accent-color: var(--re); }
+.gaveta .resultado-gravacao { padding: 0; border: 0; background: none; }
+.gaveta .recolher { position: relative; z-index: 1; justify-self: end; margin-bottom: -3.4rem; }
+.gaveta .rever { max-height: none; }
+.estrelas-premio { display: flex; justify-content: center; gap: 0.5rem; font-size: 4rem; line-height: 1; }
+.estrelas-premio span { color: var(--borda); }
+.estrelas-premio .ganha { color: #ffd84a; text-shadow: 0 0 26px rgb(255 216 74 / 0.8); animation: estrela 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
+.estrelas-premio .ganha:nth-child(1) { animation-delay: 0.3s; }
+.estrelas-premio .ganha:nth-child(2) { animation-delay: 0.6s; }
+.estrelas-premio .ganha:nth-child(3) { animation-delay: 0.9s; }
+@keyframes estrela { from { opacity: 0; transform: scale(3) rotate(-160deg); } }
+[data-calmo] :is(.contagem, .sequencia, .estrelas-premio .ganha) { animation: none; }
+[data-calmo] .gaveta { transition: none; }
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .treino { padding-inline: 0.75rem; }
+  .cabine { display: grid; grid-template-columns: 1fr auto auto; gap: 0.25rem 0.5rem; }
+  .cabine .agora { grid-column: 1 / -1; grid-row: 2; }
+  .treino .pauta.compacta { height: 7.5rem; }
+  .painel-nave .transporte { padding: 0.6rem; }
+  .painel-nave .transporte button { flex: 1 1 28%; padding: 0 0.4rem; font-size: 0.95rem; }
+  .painel-nave .transporte .principal { order: -2; flex: 1 1 52%; min-width: 0; font-size: 1.1rem; }
+  .painel-nave .transporte .gravar { order: -1; flex: 1 1 38%; }
+  .sequencia { right: 0.25rem; }
+}
+/* Celular deitado: só o essencial em volta da pista. */
+@media (max-height: 500px) {
+  .treino { gap: 0.2rem; padding-block: 0.3rem; }
+  .cabine .pendulo, .atalhos { display: none; }
+  .painel-nave .transporte { padding: 0.25rem 0.75rem; }
+  .painel-nave .principal { min-height: 2.75rem; order: 0; flex-basis: auto; }
 }
 
 .arquivo { position: relative; }

@@ -9,14 +9,18 @@ import type { Partitura } from "../musica/tipos";
 import { useMidia } from "../midia";
 import { Pendulo } from "../treino/Pendulo";
 import { Pista } from "../treino/Pista";
+import { Pista3D } from "../treino/Pista3D";
 import { ResultadoGravacao } from "../treino/ResultadoGravacao";
 import { batidaEm, listarTempos } from "../treino/batida";
 import { microfoneDisponivel } from "../treino/microfone";
 import { type Preferencias, usePreferencias } from "../treino/preferencias";
+import { contarSequencia } from "../treino/recompensas";
 import { useSessao } from "../treino/sessao";
 import { useGravacao } from "../treino/useGravacao";
 import { useTreino } from "../treino/useTreino";
 
+/** Celular deitado: não sobra altura para a partitura. */
+const BAIXA = "(max-height: 500px)";
 const RETRATO = "(orientation: portrait) and (max-width: 700px)";
 
 export function TelaTreino({ partitura, tom }: {
@@ -42,6 +46,21 @@ export function TelaTreino({ partitura, tom }: {
     const { c, i } = execucao.notas[k]!;
     return [`${c}/${i}`, v.situacao] as const;
   })), [avaliacao, execucao]);
+  const sequencia = useMemo(() => (avaliacao ? contarSequencia(avaliacao).atual : 0), [avaliacao]);
+  const [gaveta, setGaveta] = useState<"ajustes" | "resultado" | null>(null);
+  const { resultado } = gravacao;
+  useEffect(() => setGaveta((g) => (resultado ? "resultado" : g === "resultado" ? null : g)), [resultado]);
+  const [suporta3d, setSuporta3d] = useState(true);
+  const semSuporte = useCallback(() => setSuporta3d(false), []);
+  const em3d = p.pista === "3d" && suporta3d;
+  const baixa = useMidia(BAIXA);
+  const lerQuadro = () => {
+    const pos = t.lerPosicao();
+    return {
+      tempo: pos.tempo, contagem: pos.contagem, loop, grande: p.elementosGrandes, efeitos: !p.reduzirEfeitos,
+      atual: passo ? indiceEm(execucao.notas, pos.real) : null,
+    };
+  };
   const tempos = useMemo(() => listarTempos(execucao), [execucao]);
   const retrato = useMidia(RETRATO);
   const vertical = p.orientacao === "automatica" ? retrato : p.orientacao === "vertical";
@@ -113,7 +132,7 @@ export function TelaTreino({ partitura, tom }: {
       if (alvo.closest?.("input[type=range], audio") && /^(Arrow|Home)/.test(e.key)) return;
       const acao = {
         " ": principal, ArrowRight: () => avancar(1), ArrowLeft: () => avancar(-1), Home: recomecar,
-        r: recomecar, g: gravar,
+        r: recomecar, g: gravar, Escape: () => setGaveta(null),
         // Com ou sem Shift: no teclado, < e > ficam sobre a vírgula e o ponto.
         "<": () => pularCompasso(-1), ",": () => pularCompasso(-1),
         ">": () => pularCompasso(1), ".": () => pularCompasso(1),
@@ -134,206 +153,253 @@ export function TelaTreino({ partitura, tom }: {
       if (e.detail > 0 && foco instanceof HTMLElement && foco.matches("button, input[type=checkbox], input[type=range]"))
         foco.blur();
     }}>
-      <nav><a href={`#/partitura/${partitura.id}`}>← {partitura.titulo}</a></nav>
       <h1 className="so-leitor">Treino: {partitura.titulo}</h1>
 
-      <div className="agora">
-        <p>
-          <span className="suave">{nota ? "Nota" : "Pausa"}</span>{" "}
-          <strong>{nota ? nomeAltura(nota.altura) : "—"}</strong>{" "}
-          {nota && (nota.digitada?.digitacao
-            ? `${descreverDigitacao(nota.digitada.digitacao)}${
-              nota.digitada.digitacao.posicao === 1 ? ", 1ª posição" : ""}` : "sem digitação")}
-        </p>
-        {!passo && p.pendulo && (
-          <Pendulo total={execucao.compassos[evento.c]!.pulsos} parado={p.reduzirEfeitos}
-            ler={() => (t.transporte.tocando ? batidaEm(execucao, tempos, t.transporte.posicao()) : null)} />
-        )}
-        <p className="suave">
-          Compasso {evento.c + 1} de {ultimo}
-          {proxima && ` · Próxima: ${nomeAltura(proxima.altura)}`}
-        </p>
-      </div>
-
-      <Pista execucao={execucao} vertical={vertical} avaliacao={avaliacao} aoTocar={principal} lerQuadro={() => {
-        const pos = t.lerPosicao();
-        return {
-          tempo: pos.tempo, contagem: pos.contagem, vertical, loop, grande: p.elementosGrandes,
-          efeitos: !p.reduzirEfeitos,
-          atual: passo ? indiceEm(execucao.notas, pos.real) : null,
-        };
-      }} />
-
-      <div className="transporte">
-        <button type="button" className="secundario" onClick={recomecar} title="R">Recomeçar</button>
-        <button type="button" className="secundario" onClick={() => avancar(-1)} title={passo ? "Seta ←" : "Tecla <"}>
-          {passo ? "← Nota" : "← Compasso"}
-        </button>
-        <button type="button" className="principal" onClick={principal} title="Espaço">
-          {passo ? "Próxima nota" : t.tocando ? "Pausar" : gravando ? "Continuar" : "Tocar"}
-        </button>
-        {!passo && (
-          <button type="button" className="secundario" onClick={() => avancar(1)} title="Tecla >">
-            Compasso →
-          </button>
-        )}
-        {!passo && microfoneDisponivel() && (
-          <button type="button" className={`gravar${gravando ? " ligado" : ""}`} onClick={gravar} title="G"
-            disabled={gravacao.estado === "abrindo" || gravacao.estado === "avaliando"}>
-            {{ parada: "● Gravar", abrindo: "Ligando…", gravando: "■ Ver resultado", avaliando: "Avaliando…" }[gravacao.estado]}
-          </button>
-        )}
-      </div>
-      <p className="atalhos suave">
-        <kbd>Espaço</kbd> {passo ? "próxima nota" : "pausa e continua"} <kbd>R</kbd> recomeça{" "}
-        <kbd>&lt;</kbd> <kbd>&gt;</kbd> compasso anterior e próximo
-        {!passo && microfoneDisponivel() && <> <kbd>G</kbd> grava</>}
-      </p>
-      {gravando && (
-        <div className="ouvindo">
-          <span className="ponto" aria-hidden="true" />
-          <span>{t.tocando ? "Ouvindo" : "Gravação em pausa"}</span>
-          <meter min={0} max={0.2} value={Math.min(0.2, gravacao.aoVivo?.volume ?? 0)} aria-label="Volume do microfone" />
-          <strong>{gravacao.aoVivo?.midi != null
-            ? nomeDoMidi(Math.round(gravacao.aoVivo.midi), partitura.compassos[evento.c]!.quintas) : "—"}</strong>
-          <span className="suave">
-            {p.fones ? "Use fones: a melodia está tocando." : "A melodia fica muda para não entrar no microfone."}
-          </span>
+      <div className="cabine">
+        <nav>
+          <a href={`#/partitura/${partitura.id}`} title={partitura.titulo}>← <span>{partitura.titulo}</span></a>
+        </nav>
+        <div className="agora">
+          <p>
+            <span className="suave">{nota ? "Nota" : "Pausa"}</span>{" "}
+            <strong>{nota ? nomeAltura(nota.altura) : "—"}</strong>{" "}
+            {nota && (nota.digitada?.digitacao
+              ? `${descreverDigitacao(nota.digitada.digitacao)}${
+                nota.digitada.digitacao.posicao === 1 ? ", 1ª posição" : ""}` : "sem digitação")}
+          </p>
+          {!passo && p.pendulo && (
+            <Pendulo total={execucao.compassos[evento.c]!.pulsos} parado={p.reduzirEfeitos}
+              ler={() => (t.transporte.tocando ? batidaEm(execucao, tempos, t.transporte.posicao()) : null)} />
+          )}
+          <p className="suave">
+            Compasso {evento.c + 1} de {ultimo}
+            {proxima && ` · Próxima: ${nomeAltura(proxima.altura)}`}
+          </p>
         </div>
-      )}
-      {gravacao.erro && <p className="erro" role="alert">{gravacao.erro}</p>}
-      {gravacao.resultado && !gravando && (
-        <ResultadoGravacao resultado={gravacao.resultado} execucao={execucao} titulo={partitura.titulo}
-          quintas={partitura.compassos[0]!.quintas} aoDescartar={gravacao.descartar}
-          aoIr={(tempo) => {
-            t.pausar();
-            irPara(tempo);
-          }} />
-      )}
-      {retomado !== null && !t.tocando && evento.c === retomado && (
-        <p className="suave" role="status">
-          Continuando do compasso {retomado + 1}, onde você parou. Use Recomeçar para voltar ao início.
-        </p>
-      )}
-      {falhou && <p className="erro">O tempo deste treino ainda não foi salvo. Vou tentar de novo.</p>}
-      {t.erroSom && <p className="erro" role="alert">O navegador não liberou o som. Toque de novo.</p>}
-      {altas > 0 && (
-        <p className="suave">
-          {altas === 1 ? "1 nota não cabe" : `${altas} notas não cabem`} na primeira posição: nelas,
-          a pista mostra a posição da mão junto do dedo (por exemplo, 3ª).
-        </p>
-      )}
-      {semSolucao > 0 && (
-        <p className="erro">
-          {semSolucao === 1 ? "1 nota está" : `${semSolucao} notas estão`} fora do alcance
-          do violino e {semSolucao === 1 ? "aparece" : "aparecem"} com “?”.
-        </p>
-      )}
+        {resultado && !gravando && gaveta !== "resultado" && (
+          <button type="button" className="secundario ajustes" onClick={() => setGaveta("resultado")}>
+            ★ <span>Resultado</span>
+          </button>
+        )}
+        <button type="button" className="secundario ajustes" aria-expanded={gaveta === "ajustes"}
+          aria-controls="gaveta-ajustes" onClick={() => setGaveta(gaveta === "ajustes" ? null : "ajustes")}>
+          ⚙ <span>Ajustes</span>
+        </button>
+      </div>
 
-      {p.mostrarPartitura && (
+      {p.mostrarPartitura && !baixa && (
         <Pauta conteudo={partitura} digitacoes={digitacoes} selecao={evento} compacta marcas={marcas}
           aoSelecionar={({ c, i }) =>
             irPara(execucao.eventos.find((e) => e.c === c && e.i === i)!.inicio)} />
       )}
 
-      <section className="painel controles" aria-label="Controles do treino">
-        <fieldset>
-          <legend>Modo</legend>
-          <div className="opcoes">
-            {([["continuo", "Contínuo"], ["passo", "Passo a passo"]] as const).map(([modo, nome]) => (
-              <button key={modo} type="button" className="secundario" aria-pressed={p.modo === modo}
-                onClick={() => mudar({ modo })}>{nome}</button>
-            ))}
-          </div>
-          {passo && <p className="suave">Toque a nota no violino e avance quando quiser. Neste modo o aplicativo não ouve você: para gravar, use o Contínuo.</p>}
-        </fieldset>
-        <fieldset>
-          <legend>Tom</legend>
-          {tom}
-        </fieldset>
-        <fieldset>
-          <legend>Velocidade</legend>
-          <Deslizante rotulo={`${p.velocidade}% · ${(bpm * p.velocidade / 100).toLocaleString("pt-BR")} BPM`}
-            valor={p.velocidade} min={25} max={150} passo={5} aoMudar={(velocidade) => mudar({ velocidade })} />
-          <Caixa marcada={p.contagem} aoMudar={(contagem) => mudar({ contagem })}>
-            Contagem de um compasso antes
-          </Caixa>
-        </fieldset>
-        <fieldset>
-          <legend>Som de referência</legend>
-          <Caixa marcada={p.referencia} aoMudar={(referencia) => mudar({ referencia })}>Tocar a melodia</Caixa>
-          <Deslizante rotulo={`Volume da melodia: ${p.volumeReferencia}%`} valor={p.volumeReferencia}
-            min={0} max={100} passo={5} aoMudar={(volumeReferencia) => mudar({ volumeReferencia })} />
-        </fieldset>
-        <fieldset>
-          <legend>Gravação</legend>
-          {microfoneDisponivel() ? (
-            <>
-              <Caixa marcada={p.fones} aoMudar={(fones) => mudar({ fones })}>
-                Estou de fones: tocar a melodia enquanto gravo
-              </Caixa>
-              <p className="suave">
-                Sem fones, a melodia fica muda na gravação. O som é analisado neste aparelho e não vai
-                para a internet.
-              </p>
-            </>
-          ) : (
-            <p className="suave">
-              O navegador não oferece o microfone aqui. No celular ele só é liberado em endereço seguro
-              (https), que o aplicativo ainda não tem. Grave pelo computador.
+      <div className="palco">
+        {em3d ? (
+          <Pista3D execucao={execucao} avaliacao={avaliacao} sequencia={gravando ? sequencia : 0}
+            aoTocar={principal} aoFalhar={semSuporte} lerQuadro={lerQuadro} />
+        ) : (
+          <Pista execucao={execucao} vertical={vertical} avaliacao={avaliacao} aoTocar={principal}
+            lerQuadro={() => ({ ...lerQuadro(), vertical })} />
+        )}
+        {gravando && sequencia >= 3 && (
+          // A chave nova a cada acerto refaz o salto do número.
+          <p key={sequencia} className={`sequencia${sequencia % 10 === 0 ? " marco" : ""}`}>
+            <strong>{sequencia}</strong> seguidas!
+          </p>
+        )}
+        <div className="recados">
+          {gravando && (
+            <div className="ouvindo">
+              <span className="ponto" aria-hidden="true" />
+              <span>{t.tocando ? "Ouvindo" : "Gravação em pausa"}</span>
+              <meter min={0} max={0.2} value={Math.min(0.2, gravacao.aoVivo?.volume ?? 0)} aria-label="Volume do microfone" />
+              <strong>{gravacao.aoVivo?.midi != null
+                ? nomeDoMidi(Math.round(gravacao.aoVivo.midi), partitura.compassos[evento.c]!.quintas) : "—"}</strong>
+              <span className="suave">
+                {p.fones ? "Use fones: a melodia está tocando." : "A melodia fica muda para não entrar no microfone."}
+              </span>
+            </div>
+          )}
+          {gravacao.erro && <p className="erro" role="alert">{gravacao.erro}</p>}
+          {retomado !== null && !t.tocando && evento.c === retomado && (
+            <p className="suave" role="status">
+              Continuando do compasso {retomado + 1}, onde você parou. Use Recomeçar para voltar ao início.
             </p>
           )}
-        </fieldset>
-        <fieldset>
-          <legend>Metrônomo</legend>
-          <Caixa marcada={p.pendulo} aoMudar={(pendulo) => mudar({ pendulo })}>Mostrar o pêndulo</Caixa>
-          <Caixa marcada={p.metronomo} aoMudar={(metronomo) => mudar({ metronomo })}>Marcar o pulso</Caixa>
-          <Caixa marcada={p.subdivisoes} aoMudar={(subdivisoes) => mudar({ subdivisoes })}>
-            Marcar também as subdivisões
-          </Caixa>
-          <Deslizante rotulo={`Volume do metrônomo: ${p.volumeMetronomo}%`} valor={p.volumeMetronomo}
-            min={0} max={100} passo={5} aoMudar={(volumeMetronomo) => mudar({ volumeMetronomo })} />
-        </fieldset>
-        <fieldset>
-          <legend>Repetir trecho</legend>
-          <Caixa marcada={repetir} aoMudar={setRepetir}>Repetir sem parar</Caixa>
-          <div className="par">
-            <CampoNumero rotulo="Do compasso" valor={de} min={1} max={ultimo} aoMudar={(n) => {
-              setDe(n);
-              if (n > ate) setAte(n);
+          {falhou && <p className="erro">O tempo deste treino ainda não foi salvo. Vou tentar de novo.</p>}
+          {t.erroSom && <p className="erro" role="alert">O navegador não liberou o som. Toque de novo.</p>}
+        </div>
+      </div>
+
+      <div className="painel-nave">
+        <div className="transporte">
+          <button type="button" className="secundario" onClick={recomecar} title="R">Recomeçar</button>
+          <button type="button" className="secundario" onClick={() => avancar(-1)} title={passo ? "Seta ←" : "Tecla <"}>
+            {passo ? "← Nota" : "← Compasso"}
+          </button>
+          <button type="button" className="principal" onClick={principal} title="Espaço">
+            {passo ? "Próxima nota" : t.tocando ? "Pausar" : gravando ? "Continuar" : "Tocar"}
+          </button>
+          {!passo && (
+            <button type="button" className="secundario" onClick={() => avancar(1)} title="Tecla >">
+              Compasso →
+            </button>
+          )}
+          {!passo && microfoneDisponivel() && (
+            <button type="button" className={`gravar${gravando ? " ligado" : ""}`} onClick={gravar} title="G"
+              disabled={gravacao.estado === "abrindo" || gravacao.estado === "avaliando"}>
+              {{ parada: "● Gravar", abrindo: "Ligando…", gravando: "■ Ver resultado", avaliando: "Avaliando…" }[gravacao.estado]}
+            </button>
+          )}
+        </div>
+        <p className="atalhos suave">
+          <kbd>Espaço</kbd> {passo ? "próxima nota" : "pausa e continua"} <kbd>R</kbd> recomeça{" "}
+          <kbd>&lt;</kbd> <kbd>&gt;</kbd> compasso anterior e próximo
+          {!passo && microfoneDisponivel() && <> <kbd>G</kbd> grava</>}
+        </p>
+      </div>
+
+      <aside id="gaveta-ajustes" className={`gaveta${gaveta === "ajustes" ? " aberta" : ""}`}
+        aria-label="Ajustes do treino" inert={gaveta !== "ajustes"}>
+        <div className="cabecalho">
+          <h2>Ajustes</h2>
+          <button type="button" className="secundario" onClick={() => setGaveta(null)}>Fechar</button>
+        </div>
+        {altas > 0 && (
+          <p className="suave">
+            {altas === 1 ? "1 nota não cabe" : `${altas} notas não cabem`} na primeira posição: nelas,
+            a pista mostra a posição da mão junto do dedo (por exemplo, 3ª).
+          </p>
+        )}
+        {semSolucao > 0 && (
+          <p className="erro">
+            {semSolucao === 1 ? "1 nota está" : `${semSolucao} notas estão`} fora do alcance
+            do violino e {semSolucao === 1 ? "aparece" : "aparecem"} com “?”.
+          </p>
+        )}
+
+        <section className="controles" aria-label="Controles">
+          <fieldset>
+            <legend>Modo</legend>
+            <div className="opcoes">
+              {([["continuo", "Contínuo"], ["passo", "Passo a passo"]] as const).map(([modo, nome]) => (
+                <button key={modo} type="button" className="secundario" aria-pressed={p.modo === modo}
+                  onClick={() => mudar({ modo })}>{nome}</button>
+              ))}
+            </div>
+            {passo && <p className="suave">Toque a nota no violino e avance quando quiser. Neste modo o aplicativo não ouve você: para gravar, use o Contínuo.</p>}
+          </fieldset>
+          <fieldset>
+            <legend>Tom</legend>
+            {tom}
+          </fieldset>
+          <fieldset>
+            <legend>Velocidade</legend>
+            <Deslizante rotulo={`${p.velocidade}% · ${(bpm * p.velocidade / 100).toLocaleString("pt-BR")} BPM`}
+              valor={p.velocidade} min={25} max={150} passo={5} aoMudar={(velocidade) => mudar({ velocidade })} />
+            <Caixa marcada={p.contagem} aoMudar={(contagem) => mudar({ contagem })}>
+              Contagem de um compasso antes
+            </Caixa>
+          </fieldset>
+          <fieldset>
+            <legend>Som de referência</legend>
+            <Caixa marcada={p.referencia} aoMudar={(referencia) => mudar({ referencia })}>Tocar a melodia</Caixa>
+            <Deslizante rotulo={`Volume da melodia: ${p.volumeReferencia}%`} valor={p.volumeReferencia}
+              min={0} max={100} passo={5} aoMudar={(volumeReferencia) => mudar({ volumeReferencia })} />
+          </fieldset>
+          <fieldset>
+            <legend>Gravação</legend>
+            {microfoneDisponivel() ? (
+              <>
+                <Caixa marcada={p.fones} aoMudar={(fones) => mudar({ fones })}>
+                  Estou de fones: tocar a melodia enquanto gravo
+                </Caixa>
+                <p className="suave">
+                  Sem fones, a melodia fica muda na gravação. O som é analisado neste aparelho e não vai
+                  para a internet.
+                </p>
+              </>
+            ) : (
+              <p className="suave">
+                O navegador não oferece o microfone aqui. No celular ele só é liberado em endereço seguro
+                (https), que o aplicativo ainda não tem. Grave pelo computador.
+              </p>
+            )}
+          </fieldset>
+          <fieldset>
+            <legend>Metrônomo</legend>
+            <Caixa marcada={p.pendulo} aoMudar={(pendulo) => mudar({ pendulo })}>Mostrar o pêndulo</Caixa>
+            <Caixa marcada={p.metronomo} aoMudar={(metronomo) => mudar({ metronomo })}>Marcar o pulso</Caixa>
+            <Caixa marcada={p.subdivisoes} aoMudar={(subdivisoes) => mudar({ subdivisoes })}>
+              Marcar também as subdivisões
+            </Caixa>
+            <Deslizante rotulo={`Volume do metrônomo: ${p.volumeMetronomo}%`} valor={p.volumeMetronomo}
+              min={0} max={100} passo={5} aoMudar={(volumeMetronomo) => mudar({ volumeMetronomo })} />
+          </fieldset>
+          <fieldset>
+            <legend>Repetir trecho</legend>
+            <Caixa marcada={repetir} aoMudar={setRepetir}>Repetir sem parar</Caixa>
+            <div className="par">
+              <CampoNumero rotulo="Do compasso" valor={de} min={1} max={ultimo} aoMudar={(n) => {
+                setDe(n);
+                if (n > ate) setAte(n);
+              }} />
+              <CampoNumero rotulo="Até o compasso" valor={ate} min={1} max={ultimo} aoMudar={(n) => {
+                setAte(n);
+                if (n < de) setDe(n);
+              }} />
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Tela</legend>
+            <Caixa marcada={p.mostrarPartitura} aoMudar={(mostrarPartitura) => mudar({ mostrarPartitura })}>
+              Mostrar a partitura
+            </Caixa>
+            <Caixa marcada={p.elementosGrandes} aoMudar={(elementosGrandes) => mudar({ elementosGrandes })}>
+              Notas maiores
+            </Caixa>
+            <Caixa marcada={p.reduzirEfeitos} aoMudar={(reduzirEfeitos) => mudar({ reduzirEfeitos })}>
+              Reduzir brilho e animações
+            </Caixa>
+            <div className="par">
+              <label>
+                Pista
+                <select value={em3d ? "3d" : "plana"} disabled={!suporta3d}
+                  onChange={(e) => mudar({ pista: e.target.value as Preferencias["pista"] })}>
+                  <option value="3d">Em 3D</option>
+                  <option value="plana">Plana</option>
+                </select>
+              </label>
+              {!em3d && (
+                <label>
+                  Direção
+                  <select value={p.orientacao} onChange={(e) =>
+                    mudar({ orientacao: e.target.value as Preferencias["orientacao"] })}>
+                    <option value="automatica">Automática</option>
+                    <option value="horizontal">Horizontal</option>
+                    <option value="vertical">Vertical</option>
+                  </select>
+                </label>
+              )}
+              <CampoNumero rotulo="Afinação do Lá (Hz)" valor={p.a4} min={430} max={450}
+                aoMudar={(a4) => mudar({ a4 })} />
+            </div>
+          </fieldset>
+        </section>
+      </aside>
+
+      {gravacao.resultado && !gravando && (
+        <aside className={`gaveta resultado${gaveta === "resultado" ? " aberta" : ""}`}
+          aria-label="Resultado da gravação" inert={gaveta !== "resultado"}>
+          <button type="button" className="secundario recolher" onClick={() => setGaveta(null)}>Recolher →</button>
+          <ResultadoGravacao resultado={gravacao.resultado} execucao={execucao} titulo={partitura.titulo}
+            quintas={partitura.compassos[0]!.quintas} aoDescartar={gravacao.descartar}
+            aoIr={(tempo) => {
+              t.pausar();
+              irPara(tempo);
             }} />
-            <CampoNumero rotulo="Até o compasso" valor={ate} min={1} max={ultimo} aoMudar={(n) => {
-              setAte(n);
-              if (n < de) setDe(n);
-            }} />
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>Tela</legend>
-          <Caixa marcada={p.mostrarPartitura} aoMudar={(mostrarPartitura) => mudar({ mostrarPartitura })}>
-            Mostrar a partitura
-          </Caixa>
-          <Caixa marcada={p.elementosGrandes} aoMudar={(elementosGrandes) => mudar({ elementosGrandes })}>
-            Notas maiores
-          </Caixa>
-          <Caixa marcada={p.reduzirEfeitos} aoMudar={(reduzirEfeitos) => mudar({ reduzirEfeitos })}>
-            Reduzir brilho e animações
-          </Caixa>
-          <div className="par">
-            <label>
-              Pista
-              <select value={p.orientacao} onChange={(e) =>
-                mudar({ orientacao: e.target.value as Preferencias["orientacao"] })}>
-                <option value="automatica">Automática</option>
-                <option value="horizontal">Horizontal</option>
-                <option value="vertical">Vertical</option>
-              </select>
-            </label>
-            <CampoNumero rotulo="Afinação do Lá (Hz)" valor={p.a4} min={430} max={450}
-              aoMudar={(a4) => mudar({ a4 })} />
-          </div>
-        </fieldset>
-      </section>
+        </aside>
+      )}
     </div>
   );
 }

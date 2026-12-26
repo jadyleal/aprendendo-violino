@@ -56,9 +56,12 @@ if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
 }
 Push-Location $frontend
 try {
-    if (-not (Test-Path 'node_modules')) {
-        Write-Host 'Preparando a interface (apenas na primeira vez)...'
-        npm.cmd ci --no-fund --no-audit; Assert-Sucesso 'instalar as dependencias da interface'
+    # Como no backend: a copia marca o que ja foi instalado.
+    $marca = 'node_modules\trava-instalada.json'
+    if (-not (Test-Path $marca) -or (Get-FileHash package-lock.json).Hash -ne (Get-FileHash $marca).Hash) {
+        Write-Host 'Instalando as bibliotecas da interface...'
+        npm.cmd install --no-save --no-fund --no-audit; Assert-Sucesso 'instalar as dependencias da interface'
+        Copy-Item package-lock.json $marca
     }
     $pagina = 'dist\index.html'
     $fontes = @(Get-ChildItem src, public -Recurse -File) + @(Get-Item index.html, vite.config.ts, package-lock.json)
