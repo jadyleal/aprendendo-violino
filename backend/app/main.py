@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
-from . import acesso, copia, importacoes, licoes, partituras, treinos
+from . import acesso, copia, importacoes, licoes, metodo, partituras, treinos
 from .db import conectar, migrar
 from .exemplo import criar_exemplo
 from .reconhecimento import reconhecer
@@ -78,6 +78,7 @@ def criar_app(
     app = FastAPI(title="Aprendendo Violino", docs_url=None, redoc_url=None, openapi_url=None)
     limitador = acesso.LimitadorPin()
     imp = importacoes.Importacoes(banco, reconhecedor)
+    livro = metodo.Livro(banco.parent)
     nomes = {"localhost", "127.0.0.1"} | ({ip_lan} if ip_lan else set())
 
     @app.middleware("http")
@@ -255,6 +256,58 @@ def criar_app(
         if not acesso.eh_local(request.client.host if request.client else None):
             raise HTTPException(403, "Faça isto no computador em que o aplicativo está instalado.")
 
+    @protegidas.get("/metodo")
+    def ver_metodo(con: Con) -> metodo.Metodo:
+        return metodo.listar(con, livro)
+
+    @protegidas.put("/metodo/livro", status_code=204, dependencies=[Depends(so_no_computador)])
+    async def enviar_livro(request: Request) -> None:
+        with metodo.receber_arquivo(livro) as f:
+            enviado = Path(f.name)
+            try:
+                recebidos = 0
+                async for parte in request.stream():
+                    recebidos += len(parte)
+                    if recebidos > metodo.MAX_BYTES:
+                        raise HTTPException(413, "O arquivo passa do limite de 200 MB.")
+                    await run_in_threadpool(f.write, parte)
+                f.close()
+                await run_in_threadpool(livro.guardar, enviado)
+            finally:
+                f.close()
+                enviado.unlink(missing_ok=True)
+
+    @protegidas.get("/metodo/paginas/{pagina}")
+    def ver_pagina_do_livro(
+        pagina: Annotated[int, Caminho(ge=1, le=metodo.PAGINAS_DO_LIVRO)], de: float = 0, ate: float = 1,
+    ) -> Response:
+        if not (0 <= de < ate <= 1 and ate - de >= 0.05):
+            raise HTTPException(422, "Recorte inválido.")
+        return Response(livro.ver(metodo.Recorte(pagina=pagina, de=de, ate=ate)), media_type="image/jpeg",
+                        headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
+
+    @protegidas.put("/metodo/licoes/{licao}")
+    def marcar_licao(licao: metodo.IdLicao, pedido: metodo.PedidoPronta, con: Con) -> metodo.Andamento:
+        return metodo.marcar(con, licao, pedido.pronta)
+
+    @protegidas.post("/metodo/licoes/{licao}/musica")
+    def criar_musica_da_licao(
+        licao: metodo.IdLicao, conteudo: partituras.Conteudo, con: Con
+    ) -> metodo.Andamento:
+        return metodo.criar_musica(con, licao, conteudo)
+
+    @protegidas.post("/metodo/licoes/{licao}/importar", status_code=202)
+    def importar_da_licao(
+        licao: metodo.IdLicao, pedido: metodo.PedidoImportar, con: Con
+    ) -> metodo.Andamento:
+        return metodo.importar(con, licao, pedido, livro, imp)
+
+    @protegidas.post("/partituras/{score_id}/resultado")
+    def registrar_resultado(
+        score_id: int, resultado: metodo.ResultadoGravado, con: Con
+    ) -> metodo.Andamento | None:
+        return metodo.registrar(con, score_id, resultado)
+
     def lendo_foto() -> bool:
         with conectar(banco) as con:
             return con.execute("SELECT 1 FROM import_job WHERE status IN ('na_fila', 'processando')"
@@ -307,8 +360,9 @@ def criar_app(
 
     @app.exception_handler(importacoes.ErroImportacao)
     @app.exception_handler(copia.ErroCopia)
+    @app.exception_handler(metodo.ErroMetodo)
     async def erro_explicado(
-        request: Request, erro: importacoes.ErroImportacao | copia.ErroCopia
+        request: Request, erro: importacoes.ErroImportacao | copia.ErroCopia | metodo.ErroMetodo
     ) -> JSONResponse:
         return JSONResponse({"detail": str(erro)}, erro.codigo)
 

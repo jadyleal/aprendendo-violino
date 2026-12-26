@@ -176,6 +176,7 @@ function Ceu({ estrelas, erro }: { estrelas: Estrela[]; erro: string | null }) {
   if (!emCena)
     return (
       <>
+        <nav><a href="#/metodo">← Trilha do método</a></nav>
         <h1>Teoria</h1>
         <p className="suave">{contagem}. Cada lição acende com {META} respostas certas seguidas.</p>
         {erro && <p className="erro" role="alert">{erro}</p>}
@@ -197,6 +198,7 @@ function Ceu({ estrelas, erro }: { estrelas: Estrela[]; erro: string | null }) {
       <div ref={acima} className="comando">
         <h1>Teoria</h1>
         <p className="suave">{contagem}</p>
+        <a href="#/metodo">← Trilha do método</a>
       </div>
       {erro && <p className="recado erro" role="alert">{erro}</p>}
       <div ref={abaixo} className="partida">

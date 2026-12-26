@@ -9,7 +9,7 @@ import { brilho } from "../galaxia/textura";
 import { CORDA_MM, xDaCorda, zDaCorda } from "../violino/medidas";
 import { criarModelo, pontasDaCorda } from "../violino/modelo";
 import { criarMaterialAr, criarMaterialPlaneta, criarMaterialSol, pintarPlaneta } from "./astros";
-import type { Cenario } from "./cenario";
+import { type Cenario, LUGARES_NA_VOLUTA, naVoluta } from "./cenario";
 
 export interface Tempo { dt: number; s: number; calmo: boolean }
 type De<T extends Cenario["tipo"]> = Extract<Cenario, { tipo: T }>;
@@ -568,6 +568,64 @@ export function criarCristais(): Objeto<De<"cristais">> {
         d.luz.position.y = d.altura * 0.45;
         d.luz.scale.set(raio * 6, Math.max(0.01, d.altura * 1.5), 1);
         d.luz.material.opacity = nasceu ? 0.3 + (t.calmo ? 0 : 0.06 * Math.sin(t.s * 1.3 + k)) : 0;
+      });
+    },
+    liberar: () => liberarTudo(grupo),
+  };
+}
+
+// --- Voluta dos níveis ---
+
+export function criarVoluta(leve: boolean): Objeto<De<"voluta">> {
+  const grupo = new Group();
+  const pontos = Array.from({ length: 90 }, (_, k) => {
+    const { x, y } = naVoluta(k / 89);
+    return new Vector3(x, y, 0);
+  });
+  const curva = new CatmullRomCurve3(pontos);
+  const partes = leve ? 220 : 420;
+  // Madeira escura por baixo, filete dourado nas bordas e, por cima, a luz do que já foi percorrido.
+  const madeira = new Mesh(new TubeGeometry(curva, partes, 0.052, 14),
+    new MeshStandardMaterial({ color: "#6b2a10", metalness: 0.25, roughness: 0.32 }));
+  madeira.position.z = -0.07;
+  const filete = new Mesh(new TubeGeometry(curva, partes, 0.02, 10),
+    new MeshStandardMaterial({ color: "#7a4d24", metalness: 0.9, roughness: 0.4 }));
+  filete.position.z = -0.022;
+  const luz = new Mesh(new TubeGeometry(curva, partes, 0.011, 8), aceso("#ffd27a", 1.8));
+  grupo.add(madeira, filete, luz);
+  const [apagada, acesa] = [new Color("#2a3170"), new Color("#ffb042")];
+  const esferas = LUGARES_NA_VOLUTA.map(({ x, y }) => {
+    const g = new Group();
+    g.position.set(x, y, 0.05);
+    const bola = new Mesh(new SphereGeometry(0.105, leve ? 32 : 48, leve ? 24 : 36),
+      new MeshStandardMaterial({ color: "#2a3170", metalness: 0.35, roughness: 0.25, emissive: "#000000" }));
+    const aro = new Mesh(new TorusGeometry(0.142, 0.0075, 8, 60), aceso("#ffe3ab", 1.6));
+    const brilhoDela = halo("#ffb95c", 0.6, 0);
+    g.add(brilhoDela, bola, aro);
+    grupo.add(g);
+    return { g, bola, aro, brilhoDela, valor: 0 };
+  });
+  let percorrido = 0;
+  return {
+    grupo,
+    atualizar(c, t, w, h) {
+      grupo.scale.setScalar(Math.min(w, h) / 2);
+      // Balança pouco: os números, que são texto da página, precisam continuar em cima das esferas.
+      grupo.rotation.set(t.calmo ? 0 : 0.05 * Math.sin(t.s * 0.5), t.calmo ? 0 : 0.07 * Math.sin(t.s * 0.37), 0);
+      percorrido = ir(percorrido, Math.min(1, (c.atual + (c.niveis[c.atual] ?? 0)) / 9), 1.4, t);
+      const total = luz.geometry.index!.count;
+      luz.geometry.setDrawRange(0, Math.floor((total / 3) * percorrido) * 3);
+      esferas.forEach((e, k) => {
+        const aqui = k === c.atual;
+        e.valor = ir(e.valor, c.niveis[k] ?? 0, 2, t);
+        const pulsa = t.calmo ? 0.5 : 0.5 + 0.5 * Math.sin(t.s * 2.2);
+        const m = e.bola.material;
+        m.color.copy(apagada).lerp(acesa, e.valor);
+        m.emissive.copy(acesa).multiplyScalar(0.55 * e.valor + (aqui ? 0.12 + 0.12 * pulsa : 0));
+        e.g.scale.setScalar(aqui ? 1.18 : 1);
+        e.aro.visible = aqui;
+        if (!t.calmo) e.aro.rotation.set(0.5 * Math.sin(t.s * 0.9), 0.5 * Math.cos(t.s * 0.7), 0);
+        e.brilhoDela.material.opacity = 0.55 * e.valor + (aqui ? 0.25 + 0.2 * pulsa : 0);
       });
     },
     liberar: () => liberarTudo(grupo),

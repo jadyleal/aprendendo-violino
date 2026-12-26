@@ -13,7 +13,7 @@ import { type Cenario, MEIO_CAMPO, esferaNaDirecao, noEspaco } from "./cenario";
 import { Ceu, type Clima, criarClima } from "./ceu";
 import {
   type Objeto, type ObjetoPlaneta, RAIO_PLANETA, type Tempo, criarCravelhas, criarCristais, criarEstrela, criarOficina,
-  criarPlanetaDaMusica, criarPortal, ir,
+  criarPlanetaDaMusica, criarPortal, criarVoluta, ir,
 } from "./objetos";
 
 /** Distância da câmera ao objeto do cenário. */
@@ -29,6 +29,7 @@ const CLIMAS: Record<Exclude<Cenario["tipo"], "planeta">, Clima> = {
   oficina: criarClima("#0c0509", "#8f3c16", "#4b2068", "#ffa65a"),
   cristais: criarClima("#030c10", "#0d6b56", "#16498c", "#74f0bb"),
   cravelhas: criarClima("#070510", "#54259a", "#8a3a1c", "#ffb86a"),
+  voluta: criarClima("#0a0610", "#4a2a9a", "#7a4312", "#ffc878"),
   estrela: criarClima("#050713", "#2a3d9e", "#74501a", "#ffcf80"),
 };
 
@@ -98,6 +99,7 @@ export class CenaUniverso {
       case "cristais": return criarCristais() as Objeto;
       case "planeta": return criarPlanetaDaMusica(c, this.leve) as Objeto;
       case "cravelhas": return criarCravelhas(this.leve) as Objeto;
+      case "voluta": return criarVoluta(this.leve) as Objeto;
       case "estrela": return criarEstrela() as Objeto;
     }
   }

@@ -9,6 +9,7 @@ import { Universo } from "./universo/Universo";
 import { useRota, useTitulo } from "./rota";
 import { EntradaPin } from "./telas/EntradaPin";
 import { Importar } from "./telas/Importar";
+import { Metodo } from "./telas/Metodo";
 import { NovaPartitura } from "./telas/NovaPartitura";
 import { Progresso } from "./telas/Progresso";
 import { TelaImportacao } from "./telas/TelaImportacao";
@@ -16,7 +17,7 @@ import { TelaPartitura } from "./telas/TelaPartitura";
 import { Teoria } from "./telas/Teoria";
 
 const TITULOS: Record<string, string> = {
-  "": "Biblioteca", teoria: "Teoria", progresso: "Progresso", importar: "Importar", afinador: "Afinador", nova: "Nova partitura",
+  "": "Biblioteca", metodo: "Aprender", teoria: "Teoria", progresso: "Progresso", importar: "Importar", afinador: "Afinador", nova: "Nova partitura",
   importacao: "Conferir importação",
 };
 
@@ -93,6 +94,8 @@ function Tela({ rota, acesso, aoPerderAcesso }: {
     return <TelaImportacao key={rota} id={Number(importacao[1])} aoPerderAcesso={aoPerderAcesso} />;
   const teoria = /^\/teoria(?:\/(\w+))?$/.exec(rota);
   if (teoria) return <Teoria topico={teoria[1] ?? null} />;
+  const metodo = /^\/metodo(?:\/(\d+|licao\/[a-z0-9-]+))?$/.exec(rota);
+  if (metodo) return <Metodo sub={metodo[1] ?? null} aoPerderAcesso={aoPerderAcesso} />;
   if (rota === "/progresso") return <Progresso aoPerderAcesso={aoPerderAcesso} />;
   if (rota === "/importar") return <Importar />;
   if (rota === "/afinador") return <Afinador />;

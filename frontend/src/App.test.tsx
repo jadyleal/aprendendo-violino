@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { nomeTonalidade } from "./musica/tonalidade";
@@ -180,6 +180,48 @@ test("afinador: sem microfone ainda dá os sons, e a corda escolhida muda o alvo
   screen.getByText("196,0 Hz é o som certo");
   fireEvent.click(sol);
   screen.getByText(/descobre a corda sozinho/);
+  location.hash = "";
+});
+
+const andamento = (id: string, mais = {}) => ({
+  id, pronta: null, estrelas: 0, percentual: null, velocidade: null, partitura: null, importacao: null,
+  segundos_treinados: 0, ultimo_treino: null, ...mais,
+});
+
+test("trilha do método: sugere o treino, pede o livro e respeita o celular", async () => {
+  location.hash = "#/metodo";
+  const licoes = [andamento("v1-postura", { pronta: "marcada" }), andamento("v1-cordas-soltas", { pronta: "medida", estrelas: 2, partitura: 5 })];
+  simularApi({ "GET /api/acesso": [[200, LOCAL]], "GET /api/metodo": [[200, { livro: false, licoes }]] });
+  render(<App />);
+  expect((await screen.findByText("Ritmos curtos")).closest("a")!.getAttribute("href")).toBe("#/metodo/licao/v1-ritmos");
+  expect(screen.getByText("Rever: Cordas soltas: Lá e Mi").closest("a")!.getAttribute("href")).toBe("#/partitura/5/treinar");
+  screen.getByText("2 de 30 lições prontas");
+  screen.getByLabelText("PDF com os volumes 1 a 10");
+  cleanup();
+  simularApi({ "GET /api/acesso": [[200, REMOTO]], "GET /api/metodo": [[200, { livro: false, licoes }]] });
+  render(<App />);
+  await screen.findByText("Adicione o PDF pelo computador.");
+  location.hash = "";
+});
+
+test("lição do método: marca, desmarca e mostra o erro", async () => {
+  location.hash = "#/metodo/licao/v1-allegro";
+  const rota = "PUT /api/metodo/licoes/v1-allegro";
+  simularApi({
+    "GET /api/acesso": [[200, LOCAL]], "GET /api/metodo": [[200, { livro: true, licoes: [] }]],
+    [rota]: [[500, null], [200, andamento("v1-allegro", { pronta: "marcada" })], [200, andamento("v1-allegro")]],
+    "POST /api/metodo/licoes/v1-allegro/importar": [[422, { detail: "O leitor não está instalado." }]],
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByText("Marcar como pronta"));
+  await screen.findByRole("alert");
+  await waitFor(() => fireEvent.click(screen.getByText("Marcar como pronta")));
+  await screen.findByText(/Pronta, marcada por você/);
+  fireEvent.click(screen.getByText("Desmarcar"));
+  await screen.findByText("Marcar como pronta");
+  expect(screen.getByAltText("Allegro, página 14 do PDF").getAttribute("src")).toBe("/api/metodo/paginas/14?de=0&ate=0.47");
+  fireEvent.click(screen.getByText("Trazer do meu livro"));
+  await screen.findByText("O leitor não está instalado.");
   location.hash = "";
 });
 

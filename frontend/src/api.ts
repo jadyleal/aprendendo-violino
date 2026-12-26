@@ -187,3 +187,34 @@ export const restaurarCopia = (arquivo: File) =>
 
 export const apagarPartitura = (id: number) =>
   pedir<null>(`/partituras/${id}`, { method: "DELETE" });
+
+/** Andamento de uma lição da trilha do método. */
+export interface AndamentoLicao {
+  id: string;
+  /** Medida pelo microfone ou marcada pela pessoa; nula se ainda não está pronta. */
+  pronta: "medida" | "marcada" | null;
+  /** De 0 a 3, da melhor gravação. */
+  estrelas: number;
+  percentual: number | null;
+  velocidade: number | null;
+  partitura: number | null;
+  /** Leitura do livro que ainda não virou música. */
+  importacao: number | null;
+  segundos_treinados: number;
+  ultimo_treino: string | null;
+}
+export interface RecorteDoLivro { pagina: number; de: number; ate: number }
+
+export const verMetodo = () => pedir<{ livro: boolean; licoes: AndamentoLicao[] }>("/metodo");
+export const enviarLivro = (arquivo: File) => pedir<null>("/metodo/livro", { method: "PUT", body: arquivo });
+export const urlDoLivro = ({ pagina, de, ate }: RecorteDoLivro) => `/api/metodo/paginas/${pagina}?de=${de}&ate=${ate}`;
+export const marcarLicao = (id: string, pronta: boolean) =>
+  pedir<AndamentoLicao>(`/metodo/licoes/${id}`, comCorpo("PUT", { pronta }));
+export const criarMusicaDaLicao = (id: string, c: Conteudo) =>
+  pedir<AndamentoLicao>(`/metodo/licoes/${id}/musica`, comCorpo("POST", c));
+export const importarDaLicao = (id: string, nome: string, paginas: RecorteDoLivro[]) =>
+  pedir<AndamentoLicao>(`/metodo/licoes/${id}/importar`, comCorpo("POST", { nome, paginas }));
+/** Nulo se a música não é de nenhuma lição. */
+export const registrarResultado = (
+  partitura: number, r: { certas: number; julgadas: number; total: number; velocidade: number },
+) => pedir<AndamentoLicao | null>(`/partituras/${partitura}/resultado`, comCorpo("POST", r));

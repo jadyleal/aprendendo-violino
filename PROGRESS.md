@@ -2,7 +2,7 @@
 Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa.
 
 **Última atualização:** 26/12/2026
-**Situação:** primeira versão completa. Afinador (etapa 14) implementado e testado com som sintético; falta o violino real. Código publicado em github.com/jadyleal/aprendendo-violino.
+**Situação:** primeira versão completa. Trilha do método (etapa 15) pronta. Afinador (etapa 14) implementado e testado com som sintético; falta o violino real. Código publicado em github.com/jadyleal/aprendendo-violino.
 
 ## Etapas
 | Etapa | Situação |
@@ -29,6 +29,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | 12. Endereço seguro (HTTPS) para o microfone no celular (Android) | Implementada; falta validar em um celular real |
 | 13. Redesenho com universo 3D em todas as telas (pedido em 26/12/2026) | Implementada; aguardando avaliação do usuário |
 | 14. Afinador (pedido em 26/12/2026) | Implementada; falta testar com violino real |
+| 15. Trilha do método Suzuki: níveis e lições (pedido em 26/12/2026) | Implementada; falta usar com violino real |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -158,6 +159,19 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - O dedo impresso na partitura não é lido; a digitação vem do motor.
 - Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
 - Sem PDF e sem manuscritos. Um erro repetido em duas leituras limpas, em compasso que fecha, pode passar sem aviso.
+
+## Etapa 15: trilha do método
+- **Direitos autorais:** o PDF do usuário fica em `dados/metodo/livro.pdf`, fora do Git. O repositório tem só textos e exercícios próprios e melodias tradicionais ou em domínio público, conferidas nota a nota com o livro. As peças de S. Suzuki não são transcritas: o leitor as tira do PDF, no computador da pessoa.
+- Dez níveis, um por volume, na ordem do livro e sem travas. O nível 1 é detalhado (30 lições); os demais têm um grupo só, com um texto curto por peça.
+- As lições apontam para páginas de uma digitalização específica, de 285 páginas. Outro PDF é recusado, para não mostrar página errada.
+- Estrelas medidas pelo microfone na música inteira (90% das notas avaliadas), no tom original: 80% certas a 75% da velocidade, 80% a 100% e 95% a 100%. “Marcar como pronta” é a palavra da pessoa e aparece separada do que foi medido.
+- Recorte pequeno (menos de um quarto da página) vai colado na folha seguinte: sozinho, com uma pauta, o leitor errou a clave e o tom. Título e autor vêm da lição, e não da leitura.
+- As variações do Brilha e o Perpetual Motion em Ré estão no livro só no começo (“etc.”). A primeira virou exercício de notas dobradas; a segunda usa a mudança de tom.
+- No menu, Aprender ocupou o lugar de Teoria, que agora se abre por ali: seis itens é o limite em 360 px.
+- **Verificado:** 271 testes da interface e 94 do backend. No Chrome, com som sintético: lição do começo às três estrelas, gravação abaixo da meta sem estrela, Allegro lido do livro e conferido até o treino, celular de 360 px e acessibilidade.
+- **Precisão do leitor no livro:** Allegro, Lightly Row, Judas Macabeu e The Happy Farmer sem erro; Minuetos 1 e 3 com erros só em compassos marcados para conferir. Na Gigue do volume 7, todos os 9 setores ficaram com dúvida: peças avançadas pedem conferência atenta.
+- **Não verificado:** uso com violino real e a leitura das demais peças dos volumes 2 a 10.
+- Limites: ritornelos e “etc.” não são expandidos; a cópia de segurança leva o andamento das lições, mas não o PDF.
 
 ## Etapa 14: afinador
 Pedido do usuário em 26/12/2026.

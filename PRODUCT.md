@@ -17,6 +17,7 @@ Aplicação pessoal de aprendizado de violino inspirada em jogos musicais. Compu
 - Teoria musical dedicada e explicações contextuais: notas, escalas, compassos, tonalidades, ritmos e leitura.
 - Gravação pelo microfone no treino, com avaliação de cada nota (altura e entrada) e comparação com a partitura (pedido do usuário em 25/12/2026).
 - Afinador das quatro cordas pelo microfone e por som de referência (pedido do usuário em 26/12/2026).
+- Trilha de níveis e lições na ordem do método Suzuki, com o livro em PDF da própria pessoa (pedido do usuário em 26/12/2026). O livro nunca vai para o repositório.
 - Metrônomo desenhado, atalhos de teclado e fundo animado de espaço, com opção de reduzir animações.
 ## Futuro
 Avaliação no passo a passo; histórico de acertos; microfone no celular (exige HTTPS); transcrição de gravações; eventual suporte multiusuário. Não implementar agora. Não atribuir acertos sem medir execução.

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ErroApi, type Importacao, apagarImportacao, concluirImportacao, iniciarImportacao, lerImportacao,
+  ErroApi, type Importacao, apagarImportacao, concluirImportacao, iniciarImportacao, lerImportacao, verMetodo,
 } from "../api";
 import { LinhaDoOriginal, Original } from "../componentes/Original";
+import { acharLicao } from "../metodo/niveis";
 import { type Formula, importar } from "../musica/importar";
 import { dividirEmSetores } from "../musica/setores";
 import { ErroMusical, type Conteudo } from "../musica/tipos";
@@ -14,16 +15,29 @@ import { Editor } from "./TelaPartitura";
 
 const INTERVALO = 1500;
 
+interface Nomes { titulo: string; compositor: string | null }
+
+async function nomesDaLicao(importacao: number): Promise<Nomes | null> {
+  // Sem a trilha, ficam os nomes que o leitor achou.
+  const { licoes } = await verMetodo().catch(() => ({ licoes: [] }));
+  const licao = acharLicao(licoes.find((l) => l.importacao === importacao)?.id ?? "")?.licao;
+  return licao ? { titulo: licao.titulo, compositor: licao.autor ?? null } : null;
+}
+
 export function TelaImportacao({ id, aoPerderAcesso }: { id: number; aoPerderAcesso: () => void }) {
   const [importacao, setImportacao] = useState<Importacao | null>(null);
+  /** Título e autor da lição do método: mais certos que os lidos na folha. */
+  const [nomes, setNomes] = useState<Nomes | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
     let espera = 0;
-    const consultar = () => lerImportacao(id).then((i) => {
+    const consultar = () => lerImportacao(id).then(async (i) => {
+      const achados = i.estado === "pronta" ? await nomesDaLicao(id) : null;
       if (!vivo) return;
+      setNomes(achados);
       setErro(null);
       if (i.estado === "concluida" && i.partitura) {
         irPara(`/partitura/${i.partitura}`, true);
@@ -68,7 +82,7 @@ export function TelaImportacao({ id, aoPerderAcesso }: { id: number; aoPerderAce
     );
   if (!importacao) return <p role="status">Abrindo importação…</p>;
   if (importacao.estado === "pronta") return (
-    <Revisao importacao={importacao} descartar={descartar} lerDeNovo={tentarDeNovo} />
+    <Revisao nomes={nomes} importacao={importacao} descartar={descartar} lerDeNovo={tentarDeNovo} />
   );
   if (importacao.estado === "falhou")
     return (
@@ -105,8 +119,8 @@ export function TelaImportacao({ id, aoPerderAcesso }: { id: number; aoPerderAce
   );
 }
 
-function Revisao({ importacao, descartar, lerDeNovo }: {
-  importacao: Importacao; descartar: () => void; lerDeNovo: () => void;
+function Revisao({ importacao, nomes, descartar, lerDeNovo }: {
+  importacao: Importacao; nomes: Nomes | null; descartar: () => void; lerDeNovo: () => void;
 }) {
   const [formula, setFormula] = useState<Formula | null>(null);
   const resultado = useMemo(() => {
@@ -115,13 +129,13 @@ function Revisao({ importacao, descartar, lerDeNovo }: {
         importacao.paginas.map((p) => ({ nome: p.nome, foto: p.tipo === "imagem", leituras: p.leituras })),
         importacao.paginas[0]!.nome.replace(/\.[^.]+$/, ""), formula);
       const { setores, compassos } = dividirEmSetores(r.conteudo.compassos, r.lugares);
-      return { ...r, setores, conteudo: { ...r.conteudo, compassos } };
+      return { ...r, setores, conteudo: { ...r.conteudo, ...nomes, compassos } };
     } catch (e) {
       if (e instanceof ErroMusical) return e.message;
       console.error(e);
       return "Ocorreu um erro inesperado ao montar esta partitura.";
     }
-  }, [importacao, formula]);
+  }, [importacao, nomes, formula]);
   const salvar = useCallback(
     (c: Conteudo) => concluirImportacao(importacao.id, {
       ...c, compassos: c.compassos.map(({ setor: _, ...compasso }) => compasso),

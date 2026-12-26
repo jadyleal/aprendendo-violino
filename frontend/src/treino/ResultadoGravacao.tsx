@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { nomeAltura, nomeDoMidi } from "../musica/alturas";
 import type { Execucao } from "../musica/execucao";
 import { type Situacao, type Veredito, contar } from "./avaliacao";
@@ -30,8 +30,10 @@ function explicar(v: Veredito, quintas: number): string {
   }
 }
 
-export function ResultadoGravacao({ resultado, execucao, quintas, titulo, aoIr, aoDescartar }: {
+export function ResultadoGravacao({ resultado, execucao, quintas, titulo, licao, aoIr, aoDescartar }: {
   resultado: Resultado; execucao: Execucao; quintas: number; titulo: string;
+  /** O que esta gravação valeu na trilha do método. */
+  licao?: ReactNode;
   aoIr: (tempo: number) => void; aoDescartar: () => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -66,6 +68,7 @@ export function ResultadoGravacao({ resultado, execucao, quintas, titulo, aoIr, 
         <p role="status">Nenhuma nota inteira pôde ser avaliada. Grave um trecho mais longo.</p>
       )}
       {maior >= 3 && <p>Maior sequência: <strong>{maior} notas certas seguidas</strong></p>}
+      {licao}
       <ul className="situacoes">
         {(Object.keys(SITUACOES) as Situacao[]).filter((s) => n[s] > 0).map((s) => (
           <li key={s} style={{ borderColor: SITUACOES[s].cor }}>

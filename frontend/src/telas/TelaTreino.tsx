@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Acesso, enderecoSeguro } from "../acesso";
-import { lerRetomada } from "../api";
+import { type AndamentoLicao, lerRetomada, registrarResultado } from "../api";
 import { CampoNumero } from "../componentes/CampoNumero";
 import { Pauta } from "../componentes/Pauta";
 import { nomeAltura, nomeDoMidi } from "../musica/alturas";
@@ -13,6 +13,7 @@ import { Pendulo } from "../treino/Pendulo";
 import { Pista } from "../treino/Pista";
 import { Pista3D } from "../treino/Pista3D";
 import { ResultadoGravacao } from "../treino/ResultadoGravacao";
+import { contar } from "../treino/avaliacao";
 import { batidaEm, listarTempos } from "../treino/batida";
 import { microfoneDisponivel } from "../treino/microfone";
 import { type Preferencias, usePreferencias } from "../treino/preferencias";
@@ -22,6 +23,7 @@ import { useGravacao } from "../treino/useGravacao";
 import { useTelaLigada } from "../treino/useTelaLigada";
 import { useTreino } from "../treino/useTreino";
 import { matizDoTom, useAncora, useCenario } from "../universo/cenario";
+import { LicaoNoResultado } from "./Metodo";
 import { Violino3D } from "../violino/Violino3D";
 import { lugarDaNota } from "../violino/medidas";
 
@@ -29,6 +31,8 @@ import { lugarDaNota } from "../violino/medidas";
 const BAIXA = "(max-height: 500px)";
 /** Ao lado da pista só cabe o violino em tela larga. */
 const CABE_VIOLINO = "(min-width: 1100px) and (min-height: 600px)";
+/** Parte das notas que o servidor exige para a gravação valer na lição do método. */
+const COBERTURA = 0.9;
 const RETRATO = "(orientation: portrait) and (max-width: 700px)";
 
 export function TelaTreino({ partitura, tom }: {
@@ -47,6 +51,7 @@ export function TelaTreino({ partitura, tom }: {
     inicio: execucao.compassos[de - 1]!.inicio, fim: execucao.compassos[ate - 1]!.fim,
   } : null, [repetir, de, ate, execucao]);
   const t = useTreino(execucao, p, loop);
+  const { transporte } = t;
   const gravacao = useGravacao(execucao, t, p, repetir);
   const gravando = gravacao.estado === "gravando";
   useTelaLigada(t.tocando || gravando);
@@ -68,6 +73,23 @@ export function TelaTreino({ partitura, tom }: {
   const [gaveta, setGaveta] = useState<"ajustes" | "resultado" | "microfone" | null>(null);
   const { resultado } = gravacao;
   useEffect(() => setGaveta((g) => (resultado ? "resultado" : g === "resultado" ? null : g)), [resultado]);
+  const [licao, setLicao] = useState<{ andamento: AndamentoLicao; inteira: boolean } | null>(null);
+  const [erroLicao, setErroLicao] = useState(false);
+  useEffect(() => {
+    setLicao(null);
+    setErroLicao(false);
+    if (!resultado) return;
+    const { certa: certas, julgadas } = contar(resultado.avaliacao);
+    const total = execucao.notas.length;
+    if (!julgadas || !total) return;
+    let vivo = true;
+    // A velocidade pode ter mudado no meio: vale a menor.
+    const velocidade = Math.round(100 * Math.min(...transporte.passagens.map((x) => x.velocidade)));
+    registrarResultado(partitura.id, { certas, julgadas, total, velocidade }).then(
+      (andamento) => vivo && andamento && setLicao({ andamento, inteira: julgadas >= COBERTURA * total }),
+      () => vivo && setErroLicao(true));
+    return () => { vivo = false; };
+  }, [resultado, execucao, partitura.id, transporte]);
   const [suporta3d, setSuporta3d] = useState(true);
   const semSuporte = useCallback(() => setSuporta3d(false), []);
   const em3d = p.pista === "3d" && suporta3d;
@@ -442,6 +464,8 @@ export function TelaTreino({ partitura, tom }: {
           <button type="button" className="secundario recolher" onClick={() => setGaveta(null)}>Recolher →</button>
           <ResultadoGravacao resultado={gravacao.resultado} execucao={execucao} titulo={partitura.titulo}
             quintas={partitura.compassos[0]!.quintas} aoDescartar={gravacao.descartar}
+            licao={licao ? <LicaoNoResultado {...licao} transposta={partitura.tom !== null} />
+              : erroLicao && <p className="erro">Não consegui guardar este resultado no servidor.</p>}
             aoIr={(tempo) => {
               t.pausar();
               irPara(tempo);

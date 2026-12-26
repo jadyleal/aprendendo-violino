@@ -35,7 +35,8 @@ export function Progresso({ aoPerderAcesso }: { aoPerderAcesso: () => void }) {
     <>
       <h1>Progresso</h1>
       <p className="suave">
-        Aqui fica o tempo de treino. Acertos e afinação aparecem ao fim de cada gravação e não são guardados.
+        Aqui fica o tempo de treino. Acertos e afinação aparecem ao fim de cada gravação. Só
+        a melhor gravação de cada <a href="#/metodo">lição do método</a> fica guardada.
       </p>
       {historico.total_sessoes === 0 ? (
         <p>Nenhum treino ainda. <a href="#/">Escolha uma música</a> e clique em Treinar.</p>

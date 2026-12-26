@@ -1,7 +1,7 @@
 # Aprendendo Violino
 Aplicação pessoal para aprender violino, inspirada em jogos musicais. Roda no computador e pode ser aberta no celular pela mesma rede.
 
-**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição sempre que possível; as mais altas só para notas acima do Si5), importação por foto ou MusicXML, editor para criar e corrigir músicas, treino com pista em 3D, som, metrônomo com pêndulo e gravação pelo microfone, que mostra as notas certas e erradas, afinador, favoritas, mudança de tom, histórico de treino, teoria com exercícios e cópia de segurança. O andamento está em [PROGRESS.md](PROGRESS.md).
+**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição sempre que possível; as mais altas só para notas acima do Si5), importação por foto ou MusicXML, editor para criar e corrigir músicas, treino com pista em 3D, som, metrônomo com pêndulo e gravação pelo microfone, que mostra as notas certas e erradas, afinador, trilha de lições na ordem do método Suzuki, favoritas, mudança de tom, histórico de treino, teoria com exercícios e cópia de segurança. O andamento está em [PROGRESS.md](PROGRESS.md).
 
 ## Requisitos
 Windows, [Python](https://www.python.org/downloads/) 3.14 e [Node.js](https://nodejs.org) 26. São gratuitos: baixe, instale com as opções padrão e siga em frente. Se faltar algum, `iniciar.cmd` avisa.
@@ -74,6 +74,9 @@ Abra uma música e clique em **Editar**, ou crie uma em **Nova partitura**. Esco
 
 ## Excluir uma música
 Clique em **Excluir** na biblioteca ou na página da música e confirme. A música e o original importado são apagados para sempre; o tempo treinado continua em **Progresso**.
+
+## Trilha do método
+Em **Aprender** há dez níveis, na ordem dos volumes do método Suzuki. As lições com músicas em domínio público já vêm prontas para treinar. Para ver as páginas e trazer as outras peças, adicione o seu PDF (volumes 1 a 10 em um arquivo de 285 páginas) nessa tela, pelo computador. O livro não acompanha o projeto e fica só em `dados\metodo`. A cópia de segurança não o inclui.
 
 ## Cópia de segurança
 No computador, no fim da biblioteca:

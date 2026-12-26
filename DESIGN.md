@@ -10,6 +10,7 @@ Pista em 3D por padrão (cordas em perspectiva, notas como blocos, Sol à esquer
 - Profundidade em três planos: céu, objeto, painéis. Texto longo sempre sobre vidro escuro.
 - Dourado para a ação principal. Verde, azul, roxo e laranja são das cordas.
 - Títulos em Unbounded, texto em Figtree.
+- Trilha do método: a voluta do violino, com um nível em cada esfera; a luz avança com as lições prontas.
 - Tudo funciona com teclado, com efeitos reduzidos e sem WebGL.
 ## Próximos passos visuais (sugeridos ao usuário em 26/12/2026)
 Feitos: biblioteca como galáxia (com lista como opção e reserva), menu como painel de nave, salto entre telas, teoria como constelação (o "f" do violino, uma estrela por lição, com lista como reserva), violino em 3D com o lugar do dedo (treino, página da música e lição Cordas e dedos).
