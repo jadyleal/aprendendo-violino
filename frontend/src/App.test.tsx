@@ -9,8 +9,8 @@ const PARTITURA = {
   tonalidade_quintas: 2, tonalidade_modo: "maior",
   tom: null, segundos_treinados: 0, ultimo_treino: null, retomar_compasso: null,
 };
-const LOCAL = { liberado: true, endereco_celular: "http://192.168.0.10:8000", pin: "012345" };
-const REMOTO = { liberado: true, endereco_celular: null, pin: null };
+const LOCAL = { liberado: true, endereco_celular: "http://192.168.0.10:8000", pin: "012345", seguro: true };
+const REMOTO = { liberado: true, endereco_celular: null, pin: null, seguro: true };
 
 /** Cada chamada consome a próxima resposta da rota; a última se repete. */
 function simularApi(rotas: Record<string, [number, unknown][]>) {

@@ -180,6 +180,9 @@ export function Biblioteca({ acesso, aoPerderAcesso }: Props) {
                 <div><dt>Endereço</dt><dd>{acesso.endereco_celular}</dd></div>
                 <div><dt>PIN</dt><dd>{acesso.pin}</dd></div>
               </dl>
+              {acesso.seguro && (
+                <p className="suave">Para gravar pelo celular, abra uma música nele e toque em Gravar: ele mostra o passo a passo.</p>
+              )}
             </>
           ) : (
             <p>Rede local não encontrada. Conecte o computador e reinicie a aplicação.</p>

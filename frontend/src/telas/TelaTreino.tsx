@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Acesso, enderecoSeguro } from "../acesso";
 import { lerRetomada } from "../api";
 import { CampoNumero } from "../componentes/CampoNumero";
 import { Pauta } from "../componentes/Pauta";
@@ -7,6 +8,7 @@ import { descreverDigitacao, digitar } from "../musica/digitacao";
 import { criarExecucao, indiceEm } from "../musica/execucao";
 import type { Partitura } from "../musica/tipos";
 import { useMidia } from "../midia";
+import { ComoGravar } from "../treino/ComoGravar";
 import { Pendulo } from "../treino/Pendulo";
 import { Pista } from "../treino/Pista";
 import { Pista3D } from "../treino/Pista3D";
@@ -17,6 +19,7 @@ import { type Preferencias, usePreferencias } from "../treino/preferencias";
 import { contarSequencia } from "../treino/recompensas";
 import { useSessao } from "../treino/sessao";
 import { useGravacao } from "../treino/useGravacao";
+import { useTelaLigada } from "../treino/useTelaLigada";
 import { useTreino } from "../treino/useTreino";
 import { Violino3D } from "../violino/Violino3D";
 import { lugarDaNota } from "../violino/medidas";
@@ -45,13 +48,16 @@ export function TelaTreino({ partitura, tom }: {
   const t = useTreino(execucao, p, loop);
   const gravacao = useGravacao(execucao, t, p, repetir);
   const gravando = gravacao.estado === "gravando";
+  useTelaLigada(t.tocando || gravando);
+  /** Aqui o microfone não funciona, mas no endereço seguro funciona. */
+  const paraGravar = enderecoSeguro(useContext(Acesso));
   const { avaliacao, iniciar: iniciarGravacao, terminar: terminarGravacao, regravar } = gravacao;
   const marcas = useMemo(() => new Map([...avaliacao?.notas ?? []].map(([k, v]) => {
     const { c, i } = execucao.notas[k]!;
     return [`${c}/${i}`, v.situacao] as const;
   })), [avaliacao, execucao]);
   const sequencia = useMemo(() => (avaliacao ? contarSequencia(avaliacao).atual : 0), [avaliacao]);
-  const [gaveta, setGaveta] = useState<"ajustes" | "resultado" | null>(null);
+  const [gaveta, setGaveta] = useState<"ajustes" | "resultado" | "microfone" | null>(null);
   const { resultado } = gravacao;
   useEffect(() => setGaveta((g) => (resultado ? "resultado" : g === "resultado" ? null : g)), [resultado]);
   const [suporta3d, setSuporta3d] = useState(true);
@@ -263,6 +269,13 @@ export function TelaTreino({ partitura, tom }: {
               {{ parada: "● Gravar", abrindo: "Ligando…", gravando: "■ Ver resultado", avaliando: "Avaliando…" }[gravacao.estado]}
             </button>
           )}
+          {!passo && !microfoneDisponivel() && paraGravar && (
+            <button type="button" className="gravar" aria-expanded={gaveta === "microfone"}
+              aria-controls="gaveta-microfone" onClick={() => {
+                t.pausar();
+                setGaveta("microfone");
+              }}>● Gravar</button>
+          )}
         </div>
         <p className="atalhos suave">
           <kbd>Espaço</kbd> {passo ? "próxima nota" : "pausa e continua"} <kbd>R</kbd> recomeça{" "}
@@ -332,10 +345,9 @@ export function TelaTreino({ partitura, tom }: {
                 </p>
               </>
             ) : (
-              <p className="suave">
-                O navegador não oferece o microfone aqui. No celular ele só é liberado em endereço seguro
-                (https), que o aplicativo ainda não tem. Grave pelo computador.
-              </p>
+              paraGravar
+                ? <button type="button" className="secundario" onClick={() => setGaveta("microfone")}>Como gravar neste celular</button>
+                : <p className="suave">O navegador não oferece o microfone aqui. Grave pelo computador.</p>
             )}
           </fieldset>
           <fieldset>
@@ -404,6 +416,17 @@ export function TelaTreino({ partitura, tom }: {
           </fieldset>
         </section>
       </aside>
+
+      {paraGravar && (
+        <aside id="gaveta-microfone" className={`gaveta${gaveta === "microfone" ? " aberta" : ""}`}
+          aria-label="Gravar neste aparelho" inert={gaveta !== "microfone"}>
+          <div className="cabecalho">
+            <h2>Gravar neste aparelho</h2>
+            <button type="button" className="secundario" onClick={() => setGaveta(null)}>Fechar</button>
+          </div>
+          <ComoGravar endereco={paraGravar} />
+        </aside>
+      )}
 
       {gravacao.resultado && !gravando && (
         <aside className={`gaveta resultado${gaveta === "resultado" ? " aberta" : ""}`}

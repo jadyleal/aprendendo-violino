@@ -26,7 +26,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 | 9. Biblioteca em galáxia, menu de nave e saltos entre telas (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
 | 10. Teoria como constelação (aprovada em 26/12/2026) | Implementada; aguardando avaliação do usuário |
 | 11. Violino em 3D com o lugar do dedo (aprovada em 26/12/2026) | Implementada; falta conferir as medidas em um violino real |
-| 12. Endereço seguro (HTTPS) para o microfone no celular | A fazer por último, por escolha do usuário |
+| 12. Endereço seguro (HTTPS) para o microfone no celular (Android) | Implementada; falta validar em um celular real |
 
 ## Decisões aprovadas pelo usuário (21/12/2026)
 - Incluir o "4 baixo" (6 semitons) na digitação.
@@ -157,6 +157,14 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Sem andamento escrito, usa 72 BPM. Sem modo escrito, maior ou menor é deduzido pela última nota.
 - Sem PDF e sem manuscritos. Um erro repetido em duas leituras limpas, em compasso que fecha, pode passar sem aviso.
 
+## Etapa 12: microfone no celular
+- HTTP e HTTPS na mesma porta (`porta_dupla.py`): o primeiro byte da conexão diz qual é. Assim o endereço antigo continua valendo e o firewall não muda. O IP de quem liga é preservado, porque é ele que decide se o PIN é pedido.
+- Certificado feito no computador (`certificado.py`, biblioteca `cryptography`, Apache/BSD), um por endereço, válido por 5 anos, em `dados/certificado/`, fora da cópia de segurança. Não é autoridade certificadora: instalar uma no celular daria ao arquivo da chave poder sobre qualquer site. O preço é o aviso do Chrome, que o usuário aceita à mão.
+- Sem o certificado (falha ao criar), o aplicativo abre normalmente, só sem o endereço seguro.
+- No celular em http, Gravar abre o passo a passo. Durante o treino em https, a tela não apaga (`useTelaLigada`).
+- Testado: os dois jeitos na mesma porta, PIN, conexões caladas ou estragadas, certificado recusado para outro endereço; no Chrome em formato de celular, gravação com um Ré contínuo ouvido como Ré4.
+- **Não verificado:** celular Android real, inclusive o aviso do Chrome, a qualidade do microfone e o atraso do som. No computador, o Kaspersky bloqueia o endereço https nos navegadores, então a passagem pelo aviso não pôde ser testada aqui.
+
 ## Etapa 11: violino em 3D
 - Medidas reais de um violino 4/4, em milímetros (`violino/medidas.ts`): corda de 328, tampo ao cavalete 195, espelho de 270. O lugar do dedo é calculado pela física da corda (afinação igual), não desenhado à mão; um teste confere que o som do lugar marcado é o da nota escrita.
 - O modelo é feito por contas (`modelo.ts`), sem arquivo de terceiros. Sol à esquerda, como quem toca vê. Sem trastes nem marcas no braço.
@@ -190,7 +198,7 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 - Fundo: estrelas desenhadas uma vez e movidas só por CSS. "Reduzir brilho e animações" para o fundo e o pêndulo (ficam as luzes dos tempos).
 - **Verificado:** altura com erro menor que 5 centésimos em som sintético; no Chrome, com a saída do aplicativo ligada à entrada, 26 de 26 notas certas, 6 de 6 erros plantados achados, 0 certas em silêncio; pausa, recomeço e permissão negada.
 - **Não verificado:** violino e microfone de verdade. As tolerâncias (30 centésimos, 0,12 s, volume mínimo) podem precisar de ajuste.
-- **Limitações:** no celular o navegador só libera o microfone em HTTPS, que não existe aqui; não separa notas repetidas; não avalia cordas duplas, arco nem timbre; outra voz ou música no ambiente atrapalha.
+- **Limitações:** não separa notas repetidas; não avalia cordas duplas, arco nem timbre; outra voz ou música no ambiente atrapalha.
 
 ## Verificado na etapa 3
 - 50 testes da interface e do motor, entre eles: 1000 repetições sem deriva, compassos simples e compostos, anacruse, mudança de andamento, prolongamento, pausa e troca de velocidade.
@@ -230,4 +238,4 @@ Leia este arquivo no início de cada sessão e atualize-o ao final de cada etapa
 ## Próximos passos
 1. Usuário: experimentar a conferência por setores, o leitor novo e a etapa 6; se possível, importar uma foto de papel tirada com o celular e ouvir o som nele.
 2. Usuário: gravar com o violino e dizer onde a avaliação discorda do que tocou.
-3. Itens do futuro (microfone no celular, histórico de acertos, PDF, repetições) dependem de novo pedido.
+3. Itens do futuro (histórico de acertos, PDF, repetições) dependem de novo pedido.

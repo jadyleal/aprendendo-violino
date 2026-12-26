@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type EstadoAcesso, verAcesso } from "./api";
+import { Acesso } from "./acesso";
 import { Biblioteca } from "./telas/Biblioteca";
 import { MenuNave } from "./componentes/MenuNave";
 import { Salto } from "./componentes/Salto";
@@ -65,7 +66,7 @@ export function App() {
         ) : !acesso ? (
           <p role="status">Conectando…</p>
         ) : acesso.liberado ? (
-          <Tela rota={rota} acesso={acesso} aoPerderAcesso={carregar} />
+          <Acesso value={acesso}><Tela rota={rota} acesso={acesso} aoPerderAcesso={carregar} /></Acesso>
         ) : (
           <EntradaPin aoLiberar={setAcesso} />
         )}

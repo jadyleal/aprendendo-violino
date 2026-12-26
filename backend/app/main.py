@@ -56,6 +56,8 @@ class EstadoAcesso(BaseModel):
     # Só preenchidos quando o pedido vem do próprio computador.
     endereco_celular: str | None = None
     pin: str | None = None
+    #: O celular pode trocar http por https no mesmo endereço, para usar o microfone.
+    seguro: bool = False
 
 
 def criar_app(
@@ -63,6 +65,7 @@ def criar_app(
     frontend: Path = PASTA_FRONTEND,
     ip_lan: str | None = None,
     porta: int = 8000,
+    seguro: bool = False,
     reconhecedor: Callable[[bytes, Path], list[str]] = reconhecer,
     vida: Vida | None = None,
 ) -> FastAPI:
@@ -119,9 +122,9 @@ def criar_app(
             return EstadoAcesso(
                 liberado=True,
                 endereco_celular=f"http://{ip_lan}:{porta}" if ip_lan else None,
-                pin=acesso.obter_pin(con),
+                pin=acesso.obter_pin(con), seguro=seguro,
             )
-        return EstadoAcesso(liberado=liberado(request, con))
+        return EstadoAcesso(liberado=liberado(request, con), seguro=seguro)
 
     @app.post("/api/acesso")
     def informar_pin(pedido: PedidoPin, resposta: Response, con: Con) -> EstadoAcesso:
@@ -133,12 +136,12 @@ def criar_app(
             )
         if not certo:
             raise HTTPException(401, "PIN incorreto.")
-        # Sem "secure": o acesso pela rede local é HTTP.
+        # Sem "secure": o acesso pela rede local também pode ser HTTP.
         resposta.set_cookie(
             acesso.COOKIE, acesso.criar_sessao(con), max_age=acesso.VALIDADE_SEGUNDOS,
             httponly=True, samesite="strict",
         )
-        return EstadoAcesso(liberado=True)
+        return EstadoAcesso(liberado=True, seguro=seguro)
 
     protegidas = APIRouter(prefix="/api", dependencies=[Depends(exigir_acesso, scope="function")])
 

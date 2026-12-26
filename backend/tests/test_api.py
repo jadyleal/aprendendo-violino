@@ -46,7 +46,7 @@ def test_celular_e_computador_veem_a_mesma_biblioteca(computador, celular):
 def test_celular_sem_pin_nao_acessa_nem_ve_o_pin(celular):
     assert celular.get("/api/partituras").status_code == 401
     assert celular.get("/api/acesso").json() == {
-        "liberado": False, "endereco_celular": None, "pin": None}
+        "liberado": False, "endereco_celular": None, "pin": None, "seguro": False}
     celular.cookies.set(acesso.COOKIE, "inventado")
     assert celular.get("/api/partituras").status_code == 401
 

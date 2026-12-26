@@ -32,6 +32,9 @@ export const microfoneDisponivel = () =>
 
 function explicar(e: unknown): string {
   const nome = e instanceof Error ? e.name : "";
+  if ((nome === "NotAllowedError" || nome === "SecurityError") && /Android/.test(navigator.userAgent))
+    return "O microfone está bloqueado. Toque no ícone à esquerda do endereço, abra Permissões e libere o "
+      + "Microfone. Se não aparecer, libere o microfone para o Chrome nas configurações do Android. Depois tente de novo.";
   if (nome === "NotAllowedError" || nome === "SecurityError")
     return "O microfone está bloqueado. Permita o microfone para este endereço no navegador e, no Windows, "
       + "em Configurações > Privacidade > Microfone. Depois tente de novo.";

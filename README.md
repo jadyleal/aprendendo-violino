@@ -1,7 +1,7 @@
 # Aprendendo Violino
 Aplicação pessoal para aprender violino, inspirada em jogos musicais. Roda no computador e pode ser aberta no celular pela mesma rede.
 
-**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição sempre que possível; as mais altas só para notas acima do Si5), importação por foto ou MusicXML, editor para criar e corrigir músicas, treino com pista em 3D, som, metrônomo com pêndulo e gravação pelo microfone (só no computador), que mostra as notas certas e erradas, favoritas, mudança de tom, histórico de treino, teoria com exercícios e cópia de segurança. O andamento está em [PROGRESS.md](PROGRESS.md).
+**Hoje funciona:** biblioteca no computador e no celular, partitura com corda e dedo de cada nota (primeira posição sempre que possível; as mais altas só para notas acima do Si5), importação por foto ou MusicXML, editor para criar e corrigir músicas, treino com pista em 3D, som, metrônomo com pêndulo e gravação pelo microfone, que mostra as notas certas e erradas, favoritas, mudança de tom, histórico de treino, teoria com exercícios e cópia de segurança. O andamento está em [PROGRESS.md](PROGRESS.md).
 
 ## Requisitos
 Windows, [Python](https://www.python.org/downloads/) 3.14 e [Node.js](https://nodejs.org) 26. São gratuitos: baixe, instale com as opções padrão e siga em frente. Se faltar algum, `iniciar.cmd` avisa.
@@ -23,7 +23,12 @@ Opções: `iniciar.cmd -Porta 8001` e `iniciar.cmd -SomenteLocal` (sem acesso pe
 
 O celular só funciona enquanto o aplicativo estiver aberto no computador. Se o endereço do computador mudar, reinicie a aplicação. Se ela escolher a rede errada, defina a variável de ambiente `VIOLINO_IP_LAN`. Para desfazer a liberação: `liberar-firewall.ps1 -Remover`.
 
-A conexão é HTTP, sem criptografia: use apenas em redes de confiança e não exponha à internet.
+O endereço comum é HTTP, sem criptografia: use apenas em redes de confiança e não exponha à internet.
+
+### Gravar pelo celular
+No celular, abra uma música para treinar e toque em **Gravar**. O aplicativo mostra o passo a passo: abrir o endereço seguro (o mesmo, com `https`), tocar em **Avançado** e em **Ir para… (não seguro)**, e permitir o microfone. O aviso aparece porque o certificado é feito pelo seu computador, sem empresa que o assine. Aceite-o só para este endereço.
+
+Um antivírus pode bloquear o endereço `https`, como o Kaspersky faz nos navegadores do próprio computador. Lá ele não é necessário: use sempre `http://localhost:8000` ou o ícone.
 
 ## Importar uma foto
 Na primeira vez, dê dois cliques em `instalar-reconhecimento.cmd` (baixa cerca de 125 MB; não instala nada no Windows).

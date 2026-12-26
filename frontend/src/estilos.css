@@ -439,6 +439,9 @@ body:has(.treino) .topo { display: none; }
 .gaveta .resultado-gravacao { padding: 0; border: 0; background: none; }
 .gaveta .recolher { position: relative; z-index: 1; justify-self: end; margin-bottom: -3.4rem; }
 .gaveta .rever { max-height: none; }
+.como-gravar { display: grid; gap: 1rem; }
+.como-gravar ol { display: grid; gap: 0.6rem; margin: 0; padding-left: 1.5rem; }
+.como-gravar strong { overflow-wrap: anywhere; }
 .estrelas-premio { display: flex; justify-content: center; gap: 0.5rem; font-size: 4rem; line-height: 1; }
 .estrelas-premio span { color: var(--borda); }
 .estrelas-premio .ganha { color: #ffd84a; text-shadow: 0 0 26px rgb(255 216 74 / 0.8); animation: estrela 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
@@ -459,6 +462,7 @@ body:has(.treino) .topo { display: none; }
   .painel-nave .transporte .principal { order: -2; flex: 1 1 52%; min-width: 0; font-size: 1.1rem; }
   .painel-nave .transporte .gravar { order: -1; flex: 1 1 38%; }
   .sequencia { right: 0.25rem; }
+  .ouvindo .suave { font-size: 0.8rem; }
 }
 /* Celular deitado: só o essencial em volta da pista. */
 @media (max-height: 500px) {

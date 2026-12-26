@@ -4,6 +4,8 @@ export interface EstadoAcesso {
   liberado: boolean;
   endereco_celular: string | null;
   pin: string | null;
+  /** O servidor também atende em https neste endereço. */
+  seguro: boolean;
 }
 
 export interface ResumoPartitura {
